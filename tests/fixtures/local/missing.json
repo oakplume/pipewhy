@@ -1,0 +1,12 @@
+{
+  "source_version": "missing-v1",
+  "source_version_id": 2,
+  "base_version": "baseline-v1",
+  "failures": [
+    {
+      "artifact_id": 3,
+      "reason": "INJECTED_READ_FAILURE",
+      "expected_records": 2
+    }
+  ]
+}

@@ -1,0 +1,277 @@
+{
+  "format": "pipewhy.thin-slice-oracle",
+  "version": 1,
+  "derivation": "Hand-framed C2 strict words; stdlib BLAKE2b-256 over literal C3 descriptor; exact Python uint256 sum. No pipewhy imports or optimized kernel outputs.",
+  "fixture_sha256": {
+    "baseline.json": "f72ce1fb7c48af6879aa2bc32fc77fe7199eaebc1c29e4d6bbb20dbe3d449860",
+    "lineage.json": "7a228a146997f09180e878c216b34fb7c8287c07a093f6ab3ac65b1bb248f46e",
+    "missing.json": "2282a0f2d4355af0f69127be9f1528a1f342eb0cddb3d1e6076e50664ac5eff4",
+    "mutation.json": "2b26ed409b3150a63e3db02b305d600da541eaeb424645ba5647a92dce198d78",
+    "transform.json": "75bd6e508061def0e65d14ca17a958128c47b43c9f6d343a178ef01a2dd279c5"
+  },
+  "context": {
+    "algorithm_id": "016d47e19075e373b5ce6ad3ca81de2ee8a8c066797facaf678862f9eff2b3e4",
+    "profile_id": "e2b4d2af40101fee329361e424d79220bccfbd600ecd8aef2ab84de1f795821c",
+    "schema_id": "99c433bf12f4fefb8a3e6bafd68cc98733a3c8d11933bbe1430b83f287b30397",
+    "mode": "multiset"
+  },
+  "groups": {
+    "cents": {
+      "records": [
+        [
+          "1",
+          "2",
+          "2",
+          "0",
+          "4",
+          "1",
+          "0",
+          "1",
+          "4",
+          "1",
+          "100"
+        ],
+        [
+          "1",
+          "2",
+          "2",
+          "0",
+          "4",
+          "1",
+          "1",
+          "1",
+          "4",
+          "1",
+          "250"
+        ]
+      ],
+      "fingerprint_words": [
+        "1",
+        "0",
+        "18446744073709551615",
+        "2",
+        "1497859778966514544",
+        "2528631600952807110",
+        "11229128972788901234",
+        "16375622062022672659"
+      ]
+    },
+    "mutated_cents": {
+      "records": [
+        [
+          "1",
+          "2",
+          "2",
+          "0",
+          "4",
+          "1",
+          "0",
+          "1",
+          "4",
+          "1",
+          "100"
+        ],
+        [
+          "1",
+          "2",
+          "2",
+          "0",
+          "4",
+          "1",
+          "1",
+          "1",
+          "4",
+          "1",
+          "251"
+        ]
+      ],
+      "fingerprint_words": [
+        "1",
+        "0",
+        "18446744073709551615",
+        "2",
+        "4226587631272654798",
+        "5973341834907462729",
+        "15300838114897183254",
+        "12820444720915688254"
+      ]
+    },
+    "dollars": {
+      "records": [
+        [
+          "1",
+          "2",
+          "2",
+          "0",
+          "4",
+          "1",
+          "0",
+          "1",
+          "8",
+          "7",
+          "0",
+          "0",
+          "1",
+          "2",
+          "3",
+          "1",
+          "100"
+        ],
+        [
+          "1",
+          "2",
+          "2",
+          "0",
+          "4",
+          "1",
+          "1",
+          "1",
+          "8",
+          "7",
+          "0",
+          "0",
+          "1",
+          "2",
+          "3",
+          "1",
+          "250"
+        ]
+      ],
+      "fingerprint_words": [
+        "1",
+        "0",
+        "18446744073709551615",
+        "2",
+        "15610570874178527821",
+        "6609780549897721102",
+        "16761398783380691920",
+        "16485748315135226496"
+      ]
+    }
+  },
+  "captures": {
+    "baseline-v1": {
+      "groups": {
+        "1": "cents",
+        "2": "cents",
+        "3": "dollars",
+        "4": "cents"
+      },
+      "expected_records": "8",
+      "returned_records": "8",
+      "coverage": "COMPLETE",
+      "exit": 0,
+      "checks": [
+        0,
+        0,
+        0
+      ]
+    },
+    "mutation-v1": {
+      "groups": {
+        "1": "cents",
+        "2": "mutated_cents",
+        "3": "dollars",
+        "4": "cents"
+      },
+      "expected_records": "8",
+      "returned_records": "8",
+      "coverage": "COMPLETE",
+      "exit": 0,
+      "checks": [
+        1,
+        1,
+        1
+      ]
+    },
+    "missing-v1": {
+      "groups": {
+        "1": "cents",
+        "2": "cents",
+        "3": null,
+        "4": "cents"
+      },
+      "expected_records": "8",
+      "returned_records": "6",
+      "coverage": "PARTIAL",
+      "exit": 4,
+      "checks": [
+        0,
+        2,
+        0
+      ]
+    }
+  },
+  "diff": {
+    "mutation-v1": {
+      "artifact_id": [
+        "0",
+        "1",
+        "2",
+        "3",
+        "4"
+      ],
+      "status": [
+        1,
+        0,
+        1,
+        0,
+        0
+      ],
+      "exit": 1
+    },
+    "missing-v1": {
+      "artifact_id": [
+        "0",
+        "1",
+        "2",
+        "3",
+        "4"
+      ],
+      "status": [
+        4,
+        0,
+        0,
+        4,
+        0
+      ],
+      "exit": 4
+    }
+  },
+  "graph": {
+    "edge_id": [
+      "0",
+      "1",
+      "2"
+    ],
+    "source_id": [
+      "1",
+      "2",
+      "2"
+    ],
+    "target_id": [
+      "2",
+      "3",
+      "4"
+    ],
+    "relation_id": [
+      0,
+      1,
+      0
+    ]
+  },
+  "mutation": {
+    "candidate_artifact_id": "2",
+    "timing": "UNKNOWN",
+    "candidate_time_valid": 0,
+    "potential_impact_from_A": [
+      "2",
+      "3",
+      "4"
+    ],
+    "observed_changed_from_A": [
+      "2"
+    ],
+    "repeat_observation_count": "1"
+  }
+}

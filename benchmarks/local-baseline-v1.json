@@ -1,0 +1,106 @@
+{
+  "format": "pipewhy.local-release-limits",
+  "version": 1,
+  "status": "frozen",
+  "frozen_at_utc": "2026-11-02T18:45:09.4599845Z",
+  "measured_source_tree_sha256": "555699024c82c11a30c4a8c638f9d40e9c3b0d8668c4a8b7e7d9b562d876e8a1",
+  "poetry_lock_sha256": "dc83fd0b18e42fc0ed77d5a97bd636d6aaba2146a8b3ef86dd4fedd4d55de1d3",
+  "provenance": {
+    "python": "3.14.7",
+    "platform": "Windows-11-10.0.26100-SP0",
+    "unicode_version": "16.0.0",
+    "dependencies": {
+      "numpy": "2.4.6",
+      "numba": "0.68.1",
+      "numba-cuda": "0.30.4",
+      "cuda-bindings": "12.9.10",
+      "pyarrow": "26.0.0"
+    },
+    "environment": {
+      "NUMBA_NUM_THREADS": null,
+      "NUMBA_ENABLE_CUDASIM": null,
+      "NUMBA_CUDA_USE_NVIDIA_BINDING": null,
+      "NUMBA_CUDA_USE_NVIDIA_BINDINGS": null,
+      "CUDA_VISIBLE_DEVICES": null,
+      "NUMBA_THREADING_LAYER": null,
+      "OMP_NUM_THREADS": null,
+      "OPENBLAS_NUM_THREADS": null,
+      "MKL_NUM_THREADS": null,
+      "ARROW_NUM_THREADS": null
+    },
+    "hardware": {
+      "cpu_name": "AMD Ryzen 5 2600X Six-Core Processor",
+      "physical_cores": 6,
+      "logical_processors": 12,
+      "installed_ram_bytes": 34281873408,
+      "nvidia_gpu": [
+        "NVIDIA GeForce GTX 1660, 6144, 566.14"
+      ]
+    }
+  },
+  "hardware": {
+    "cpu_name": "AMD Ryzen 5 2600X Six-Core Processor",
+    "physical_cores": 6,
+    "logical_processors": 12,
+    "installed_ram_bytes": 34281873408,
+    "nvidia_gpu": [
+      "NVIDIA GeForce GTX 1660, 6144, 566.14"
+    ]
+  },
+  "hardware_sha256": "a1732e628bbf4917ec097dfe25f012f2307cc7961c4eb0bd1c99c3198250950d",
+  "runtime_headroom_percent": 50,
+  "memory_headroom_percent": 25,
+  "memory_scope": "Aggregate committed private Windows job memory; excludes GPU VRAM",
+  "limits": {
+    "enron-full-local-cpu3-v1": {
+      "wall_seconds": 145.0,
+      "peak_job_committed_bytes": 3170893824,
+      "calibration_max_wall_seconds": 96.6514067,
+      "calibration_max_peak_job_committed_bytes": 2526113792.0
+    },
+    "mixed-10000-v1": {
+      "wall_seconds": 41.0,
+      "peak_job_committed_bytes": 973078528,
+      "calibration_max_wall_seconds": 27.0550053,
+      "calibration_max_peak_job_committed_bytes": 768679936.0
+    }
+  },
+  "calibration": [
+    {
+      "workload": "mixed-10000-v1",
+      "measurement_sha256": "966c6c07d1ef135498014e3ed92fc02ae99544aa875f7b02725b0b5d01f342ec",
+      "report_sha256": "7589b5bd01f7bf5f88b336753b9529bf8206d2208beb92149fdf2d077b27937c",
+      "source_commit": "4ee3c029a455491d09fce2c0c580b6e2fc2719cd"
+    },
+    {
+      "workload": "enron-full-local-cpu3-v1",
+      "measurement_sha256": "96e9c81a104b443717fb33f5bf761429106be2605a48c0acbfa72c69d5c6a631",
+      "report_sha256": "dfa737d51573a06fc5eaa83b8ff51623b9b7489785c7e402e9e04dd489fee34a",
+      "source_commit": "4ee3c029a455491d09fce2c0c580b6e2fc2719cd"
+    },
+    {
+      "workload": "mixed-10000-v1",
+      "measurement_sha256": "53ad8f127e296142f15697e2720d6d37537b5716ba5edc3edb37addc9f3f1b4c",
+      "report_sha256": "68da52dd9c9b723d279c90273e917d1b9448225fc24e801c2835f2619b13068e",
+      "source_commit": "4ee3c029a455491d09fce2c0c580b6e2fc2719cd"
+    },
+    {
+      "workload": "enron-full-local-cpu3-v1",
+      "measurement_sha256": "5407424277d8996ebe57fc17d719064cd5974929c7b42fca3383854745899c57",
+      "report_sha256": "a047a3c70c4a184c960c44d75db6a86b522958d9e747a8b2274114544f4b836e",
+      "source_commit": "4ee3c029a455491d09fce2c0c580b6e2fc2719cd"
+    },
+    {
+      "workload": "mixed-10000-v1",
+      "measurement_sha256": "ad744d0ff9afdeb128a1700440422f8a09dc99d1ce43e495ab42e87c1669d636",
+      "report_sha256": "21396471a947163407c22e18c384b29b8c75ac7ab5c3496c6a1a7a4b1f6ae55a",
+      "source_commit": "4ee3c029a455491d09fce2c0c580b6e2fc2719cd"
+    },
+    {
+      "workload": "enron-full-local-cpu3-v1",
+      "measurement_sha256": "ec9f0af7717eb21e29ccb3a35f2d282365c951a244c5f4bff2b2f21553845295",
+      "report_sha256": "f08bae54931ed9ada38bb1aedb1891cdebef17fff6cbe05a3469036a189fdf85",
+      "source_commit": "4ee3c029a455491d09fce2c0c580b6e2fc2719cd"
+    }
+  ]
+}

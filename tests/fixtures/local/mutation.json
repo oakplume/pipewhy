@@ -1,0 +1,16 @@
+{
+  "source_version": "mutation-v1",
+  "source_version_id": 1,
+  "base_version": "baseline-v1",
+  "changes": [
+    {
+      "artifact_id": 2,
+      "record_id": 1,
+      "field_id": 1,
+      "value_id": 7,
+      "type": "int",
+      "before": "250",
+      "after": "251"
+    }
+  ]
+}

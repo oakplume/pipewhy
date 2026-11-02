@@ -1,0 +1,101 @@
+name: Release
+run-name: Release ${{ inputs.tag }} (${{ inputs.manifest_sha256 }})
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Prepared release tag
+        required: true
+        type: string
+      manifest_sha256:
+        description: Approved release manifest SHA256
+        required: true
+        type: string
+      artifact_tag:
+        description: Prepared artifact collection
+        required: true
+        type: string
+      publish_release:
+        description: Publish the package and promote its prerelease
+        required: true
+        type: boolean
+        default: false
+      source_revision:
+        description: Approved source revision
+        required: true
+        type: string
+
+permissions:
+  contents: write
+  id-token: write
+
+concurrency:
+  group: release-${{ inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source_revision }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - name: Download prepared release files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.artifact_tag }}
+        run: |
+          gh release download --repo "$GITHUB_REPOSITORY" --dir .artifacts/release \
+            --pattern '*.whl' --pattern '*.tar.gz' --pattern site.zip --pattern release-manifest.json -- "$TAG"
+      - name: Verify approved files and package version
+        id: verify
+        env:
+          MANIFEST: ${{ inputs.manifest_sha256 }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          python tools/release_assets.py .artifacts/release --manifest-sha256 "$MANIFEST" --tag "$TAG" \
+            --extract-site .artifacts/site --firebase-config .artifacts/firebase-deploy.json --checkout .
+      - name: Check package index before upload
+        if: inputs.publish_release
+        id: package_index
+        env:
+          MANIFEST: ${{ inputs.manifest_sha256 }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          python tools/release_assets.py .artifacts/release --manifest-sha256 "$MANIFEST" --tag "$TAG" --pypi-preflight
+          mkdir .artifacts/pypi
+          cp .artifacts/release/*.whl .artifacts/release/*.tar.gz .artifacts/pypi/
+      - name: Publish package
+        if: inputs.publish_release && steps.package_index.outputs.publish_required == 'true'
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: .artifacts/pypi/
+          skip-existing: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Authenticate documentation publishing
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.PIPEWHY_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.PIPEWHY_HOSTING_SERVICE_ACCOUNT }}
+      - name: Deploy documentation
+        run: |
+          npm install --global firebase-tools@15.32.1
+          firebase deploy --only hosting --project pipewhy-68315 --non-interactive --config .artifacts/firebase-deploy.json
+      - name: Publish the verified prerelease
+        if: inputs.publish_release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: gh release edit --repo "$GITHUB_REPOSITORY" --draft=false --prerelease "$TAG"
+      - name: Remove completed documentation staging files
+        if: ${{ !inputs.publish_release }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.artifact_tag }}
+        run: gh release delete --repo "$GITHUB_REPOSITORY" --yes -- "$TAG"

@@ -1,0 +1,8 @@
+schema_version = 1
+
+[store]
+path = "../.artifacts/local-snapshots"
+
+[sources.fixture]
+kind = "local-fixture"
+path = "../tests/fixtures/local"

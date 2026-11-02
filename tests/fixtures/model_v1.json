@@ -1,0 +1,339 @@
+{
+  "schema_version": "1.0",
+  "labels": [
+    "",
+    "root",
+    "child"
+  ],
+  "references": {
+    "artifact_ids": {
+      "dtype": "uint64",
+      "values": [
+        "0",
+        "18446744073709551614"
+      ]
+    },
+    "name_ids": {
+      "dtype": "uint64",
+      "values": [
+        "1",
+        "2"
+      ]
+    },
+    "field_ids": {
+      "dtype": "uint64",
+      "values": [
+        "0"
+      ]
+    },
+    "snapshot_ids": {
+      "dtype": "uint64",
+      "values": [
+        "0"
+      ]
+    },
+    "policy_ids": {
+      "dtype": "uint64",
+      "values": [
+        "0"
+      ]
+    },
+    "algorithm_ids": {
+      "dtype": "uint64",
+      "values": [
+        "0"
+      ]
+    },
+    "evidence_ids": {
+      "dtype": "uint64",
+      "values": [
+        "0"
+      ]
+    },
+    "transform_ids": {
+      "dtype": "uint64",
+      "values": [
+        "0"
+      ]
+    },
+    "observation_ids": {
+      "dtype": "uint64",
+      "values": [
+        "0",
+        "18446744073709551614"
+      ]
+    },
+    "observation_artifact_ids": {
+      "dtype": "uint64",
+      "values": [
+        "0",
+        "18446744073709551614"
+      ]
+    },
+    "grouping_policy_ids": {
+      "dtype": "uint64",
+      "values": [
+        "0"
+      ]
+    }
+  },
+  "tables": {
+    "artifacts": {
+      "artifact_id": {
+        "dtype": "uint64",
+        "values": [
+          "0",
+          "18446744073709551614"
+        ]
+      },
+      "parent_id": {
+        "dtype": "uint64",
+        "values": [
+          "18446744073709551615",
+          "0"
+        ]
+      },
+      "kind_id": {
+        "dtype": "uint8",
+        "values": [
+          "0",
+          "255"
+        ]
+      },
+      "name_id": {
+        "dtype": "uint64",
+        "values": [
+          "1",
+          "2"
+        ]
+      }
+    },
+    "values": {
+      "value_id": {
+        "dtype": "uint64",
+        "values": [
+          "0",
+          "18446744073709551614"
+        ]
+      },
+      "artifact_id": {
+        "dtype": "uint64",
+        "values": [
+          "0",
+          "18446744073709551614"
+        ]
+      },
+      "field_id": {
+        "dtype": "uint64",
+        "values": [
+          "0",
+          "0"
+        ]
+      },
+      "type_id": {
+        "dtype": "uint8",
+        "values": [
+          "0",
+          "255"
+        ]
+      },
+      "payload_offset": {
+        "dtype": "uint64",
+        "values": [
+          "0",
+          "2"
+        ]
+      },
+      "payload_length": {
+        "dtype": "uint64",
+        "values": [
+          "2",
+          "0"
+        ]
+      },
+      "payload_words": {
+        "dtype": "uint64",
+        "values": [
+          "0",
+          "18446744073709551615"
+        ]
+      },
+      "validity_bitmap": {
+        "dtype": "uint64",
+        "values": [
+          "1"
+        ]
+      }
+    },
+    "observations": {
+      "observation_id": {
+        "dtype": "uint64",
+        "values": [
+          "0",
+          "18446744073709551614"
+        ]
+      },
+      "artifact_id": {
+        "dtype": "uint64",
+        "values": [
+          "0",
+          "18446744073709551614"
+        ]
+      },
+      "snapshot_id": {
+        "dtype": "uint64",
+        "values": [
+          "0",
+          "0"
+        ]
+      },
+      "observed_at_ns": {
+        "dtype": "uint64",
+        "values": [
+          "0",
+          "18446744073709551615"
+        ]
+      },
+      "status_id": {
+        "dtype": "uint8",
+        "values": [
+          "1",
+          "2"
+        ]
+      },
+      "policy_id": {
+        "dtype": "uint64",
+        "values": [
+          "0",
+          "0"
+        ]
+      },
+      "algorithm_id": {
+        "dtype": "uint64",
+        "values": [
+          "0",
+          "0"
+        ]
+      },
+      "fingerprint_offset": {
+        "dtype": "uint64",
+        "values": [
+          "0",
+          "1"
+        ]
+      },
+      "fingerprint_length": {
+        "dtype": "uint64",
+        "values": [
+          "1",
+          "0"
+        ]
+      },
+      "fingerprint_words": {
+        "dtype": "uint64",
+        "values": [
+          "18446744073709551615"
+        ]
+      }
+    },
+    "edges": {
+      "edge_id": {
+        "dtype": "uint64",
+        "values": [
+          "0",
+          "18446744073709551614"
+        ]
+      },
+      "source_id": {
+        "dtype": "uint64",
+        "values": [
+          "0",
+          "18446744073709551614"
+        ]
+      },
+      "target_id": {
+        "dtype": "uint64",
+        "values": [
+          "18446744073709551614",
+          "0"
+        ]
+      },
+      "relation_id": {
+        "dtype": "uint8",
+        "values": [
+          "0",
+          "1"
+        ]
+      },
+      "evidence_id": {
+        "dtype": "uint64",
+        "values": [
+          "0",
+          "0"
+        ]
+      },
+      "transform_id": {
+        "dtype": "uint64",
+        "values": [
+          "18446744073709551615",
+          "0"
+        ]
+      }
+    },
+    "incidents": {
+      "incident_id": {
+        "dtype": "uint64",
+        "values": [
+          "0",
+          "18446744073709551614"
+        ]
+      },
+      "artifact_id": {
+        "dtype": "uint64",
+        "values": [
+          "0",
+          "18446744073709551614"
+        ]
+      },
+      "observation_id": {
+        "dtype": "uint64",
+        "values": [
+          "0",
+          "18446744073709551614"
+        ]
+      },
+      "reason_id": {
+        "dtype": "uint8",
+        "values": [
+          "0",
+          "255"
+        ]
+      },
+      "evidence_id": {
+        "dtype": "uint64",
+        "values": [
+          "0",
+          "0"
+        ]
+      },
+      "grouping_policy_id": {
+        "dtype": "uint64",
+        "values": [
+          "0",
+          "0"
+        ]
+      }
+    }
+  },
+  "bitmap_case": {
+    "row_count": 65,
+    "words": [
+      "1",
+      "1"
+    ],
+    "present_indices": [
+      0,
+      64
+    ]
+  }
+}

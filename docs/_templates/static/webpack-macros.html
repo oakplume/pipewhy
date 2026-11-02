@@ -1,0 +1,9 @@
+{% import "!static/webpack-macros.html" as upstream with context %}
+
+{% macro head_pre_assets() %}{{ upstream.head_pre_assets() }}{% endmacro %}
+
+{% macro head_js_preload() %}
+  {# Icons use the bundled webfonts; the SVG icon registry is unnecessary. #}
+{% endmacro %}
+
+{% macro body_post() %}{{ upstream.body_post() }}{% endmacro %}

@@ -1,0 +1,65 @@
+"""The shared local/Enron C5 capture array envelope."""
+
+from array import array
+from collections.abc import Buffer, Mapping
+
+from pipewhy.adapters.contracts import Discovery, LineageResult
+from pipewhy.adapters.enron import SourceManifest
+from pipewhy.adapters.enron.source import CAPTURE_FORMAT as ENRON_CAPTURE_FORMAT
+from pipewhy.normalize.profiles import Profile
+from pipewhy.snapshots.manifest import canonical_json, decode_json
+
+CAPTURE_FORMAT = "pipewhy.local-capture"
+CAPTURE_VERSION = 1
+
+
+def capture_arrays(
+    *,
+    artifacts: Mapping[str, Buffer],
+    observations: Mapping[str, Buffer],
+    records: Mapping[str, Buffer],
+    discovery: Discovery,
+    lineage: LineageResult,
+    backend: str,
+    profile: Profile,
+    source_manifest: SourceManifest | None = None,
+) -> dict[str, Buffer]:
+    arrays = {"c1_" + name: values for name, values in artifacts.items()}
+    arrays.update({"c6_" + name: values for name, values in observations.items()})
+    arrays.update({"record_" + name: values for name, values in records.items()})
+    arrays.update({"lineage_" + name: values for name, values in lineage.edges.items()})
+    arrays.update(
+        zip(
+            ("names_payload", "names_offsets", "names_lengths"),
+            discovery.labels,
+            strict=True,
+        )
+    )
+    arrays["discovery_complete"] = array("B", [int(discovery.coverage == "COMPLETE")])
+    arrays["capture_metadata"] = canonical_json(
+        {
+            "format": (
+                ENRON_CAPTURE_FORMAT if source_manifest is not None else CAPTURE_FORMAT
+            ),
+            "version": CAPTURE_VERSION,
+            "backend": backend,
+            "normalization_descriptor": profile.descriptor.decode("ascii"),
+            "observation_resolution": "dataset",
+            "lineage_coverage": lineage.coverage,
+            **(
+                {
+                    "lineage_failures": list(lineage.failures),
+                    "source_manifest": decode_json(source_manifest.to_bytes()),
+                }
+                if source_manifest is not None
+                else {}
+            ),
+        }
+    )
+    arrays["declarations"] = canonical_json(
+        {
+            "evidence": decode_json(lineage.evidence),
+            "transforms": decode_json(lineage.transforms),
+        }
+    )
+    return arrays

@@ -1,0 +1,21 @@
+{
+  "hosting": {
+    "site": "pipewhy-68315",
+    "public": "docs/_build/html",
+    "ignore": ["firebase.json", "**/.*"],
+    "cleanUrls": false,
+    "headers": [
+      {
+        "source": "/badges/**",
+        "headers": [{"key": "Cache-Control", "value": "public,max-age=300"}]
+      },
+      {
+        "source": "**",
+        "headers": [
+          {"key": "X-Content-Type-Options", "value": "nosniff"},
+          {"key": "Referrer-Policy", "value": "strict-origin-when-cross-origin"}
+        ]
+      }
+    ]
+  }
+}

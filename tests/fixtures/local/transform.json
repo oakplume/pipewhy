@@ -1,0 +1,14 @@
+{
+  "transforms": [
+    {
+      "transform_id": 0,
+      "name": "cents_to_dollars_v1",
+      "source_unit": "cents",
+      "target_unit": "dollars",
+      "key_field_id": 0,
+      "amount_field_id": 1,
+      "integer_factor": 100,
+      "invariant": "target_amount * 100 == source_amount; row keys and count unchanged"
+    }
+  ]
+}

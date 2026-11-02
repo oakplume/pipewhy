@@ -1,0 +1,51 @@
+{
+  "edges": {
+    "edge_id": [
+      0,
+      1,
+      2
+    ],
+    "source_id": [
+      1,
+      2,
+      2
+    ],
+    "target_id": [
+      2,
+      3,
+      4
+    ],
+    "relation_id": [
+      0,
+      1,
+      0
+    ],
+    "evidence_id": [
+      0,
+      1,
+      2
+    ],
+    "transform_id": [
+      "18446744073709551615",
+      0,
+      "18446744073709551615"
+    ]
+  },
+  "evidence": [
+    {
+      "evidence_id": 0,
+      "kind": "declared-copy",
+      "description": "A copied to B"
+    },
+    {
+      "evidence_id": 1,
+      "kind": "declared-transform",
+      "description": "B cents converted to C dollars"
+    },
+    {
+      "evidence_id": 2,
+      "kind": "declared-copy",
+      "description": "B copied to D"
+    }
+  ]
+}

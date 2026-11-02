@@ -1,0 +1,8 @@
+{
+  "snapshot": {"ids": ["1", "2"], "names": ["A", "B"], "total": "3", "returned": "2", "truncated": true, "coverage": "COMPLETE"},
+  "diff": {"ids": ["1", "2"], "statuses": ["SAME", "CHANGED"], "names": ["A", "B"], "total": "3", "truncated": true, "requested_resolution": "dataset", "capture_failures": ["3:READ_FAILED"]},
+  "lineage": {"edge_ids": ["4"], "node_ids": ["1", "2", "3"], "total_edges": "2", "total_nodes": "3", "truncated": true, "coverage": "PARTIAL", "failures": ["MISSING_BRANCH"], "evidence_kind": "DECLARED", "evidence_complete": true, "operation_timing_known": false},
+  "incident": {"registry_id": "dddddddddddddddddddddddddddddddd", "incident_ids": ["0"], "scope_episodes": "3", "scope_observations": "3", "occurrences": ["1"], "anchor_valid": ["0"], "event_flags": ["9"], "truncated": true, "analysis_available": "AVAILABLE", "candidate_ids": ["2"], "candidate_flags": ["129"], "ranking_status": "UNKNOWN", "clock_domain": null, "support_ids": ["4"], "support_status": "UNKNOWN", "support_content_status": "UNKNOWN", "support_total": "2", "supports_truncated": true, "snapshot_pair": ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"]},
+  "impact": {"ids": ["2"], "flags": ["11"], "total_potential": "2", "total_observed_changed": "1", "total_without_observation": "0", "truncated": true, "observed_available": "AVAILABLE", "coverage": "PARTIAL", "capture_failures": ["3:READ_FAILED"]},
+  "integrity": {"metric_names": ["SAME", "CHANGED"], "values": ["1", "1"], "denominators": ["3", "3"], "available": [1, 1], "total_metrics": "15", "truncated": true, "capture_failures": ["3:READ_FAILED"]}
+}
