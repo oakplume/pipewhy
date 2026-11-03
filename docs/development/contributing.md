@@ -25,9 +25,9 @@ tools, documentation configuration and unimported source, with no exclusion of u
 
 `uv_build>=0.13.6,<0.14` builds wheel and sdist. Only `src/pipewhy` belongs in
 the wheel; tests and development tools stay in the repository. Package metadata
-retains proprietary rights until the owner selects a public license. No PyPI
-publication or name ownership is claimed. Do not publish before licensing and
-release checks are resolved.
+retains proprietary rights. Version 0.1.0.dev0 is published as a development
+prerelease; source access and redistribution rights remain separate. Subsequent
+releases require their own version and release checks.
 
 See [contributor requirements](https://github.com/oakplume/pipewhy/blob/main/CONTRIBUTING.md) for the mandatory completion policy
 and the [issue tracker](https://github.com/oakplume/pipewhy/issues) for delivery status.

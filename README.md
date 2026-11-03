@@ -19,177 +19,44 @@
 [![Documentation](https://pipewhy-68315.web.app/badges/docs.svg)](https://pipewhy-68315.web.app/)
 [![Package](https://pipewhy-68315.web.app/badges/package.svg)](https://pypi.org/project/pipewhy/)
 
-| | |
-| --- | --- |
-| Package | `0.1.0.dev0` prerelease · Python 3.14 · Poetry · uv_build |
-| Documentation | [Getting started](https://pipewhy-68315.web.app/getting_started/) · [User guide](https://pipewhy-68315.web.app/user_guide/) · [API reference](https://pipewhy-68315.web.app/reference/) · [Developer guide](https://pipewhy-68315.web.app/development/) |
-| Project | [Source](https://github.com/oakplume/pipewhy) · [Issues](https://github.com/oakplume/pipewhy/issues) · [Releases](https://github.com/oakplume/pipewhy/releases) |
+PipeWhy compares versioned data with typed normalization, composable
+fingerprints and immutable snapshots. Reports keep missing data and
+unknown lineage visible. Strict representation is the default; logical equality
+is opt-in. Fingerprints detect accidental drift and corruption.
 
-## What is it?
+## Start a capture
 
-**PipeWhy** is a Python package for finding changes in versioned data and explaining
-them using captured observations and declared lineage. It normalizes typed values,
-builds composable fingerprints, stores immutable local snapshots and compares
-historical captures with explicit uncertainty.
-
-The first release targets **accidental drift and corruption detection**. Missing
-reads, unknown upstream lineage and incomparable observations stay visible in
-reports. Capture time alone does not establish an operation's timing or cause.
-Fingerprints do not provide an adversarial integrity guarantee.
-
-## Table of contents
-
-- [Main features](#main-features)
-- [Where to get it](#where-to-get-it)
-- [Dependencies](#dependencies)
-- [Installation from sources](#installation-from-sources)
-- [A first snapshot](#a-first-snapshot)
-- [Documentation](#documentation)
-- [Background](#background)
-- [Getting help](#getting-help)
-- [Development and contributing](#development-and-contributing)
-- [License](#license)
-
-## Main features
-
-- **Explicit equality rules:** strict representation by default, with a separate
-  opt-in logical normalization profile.
-- **Versioned fingerprints:** reference Python execution, optional native CPU
-  execution and an experimental CUDA backend with recorded hardware qualification.
-- **Durable local snapshots:** saved schema, identity, coverage and retention context
-  support comparisons and queries after the source goes offline.
-- **Qualified diagnostics:** historical comparison, declared lineage, incident
-  analysis and integrity reports preserve the limits of their evidence.
-- **Useful CLI output:** `scan`, `diff`, `lineage`, `why`, `report integrity` and
-  `export`, with text, JSON, checksummed CSV and graph formats where supported.
-- **Pinned Enron integration:** the public `corbt/enron-emails` dataset is read at
-  an exact revision, with verified cache contents and explicit unknown upstream lineage.
-- **Resumable local workers:** the Python execution API coordinates partitions,
-  finite retries, durable attempts and replay-safe snapshot publication.
-
-## Where to get it
-
-Source and tagged releases are maintained in [oakplume/pipewhy](https://github.com/oakplume/pipewhy).
-The source repository is private; repository and release downloads require access.
-
-The first release series is a development prerelease. To install from PyPI:
+Python 3.14 is required. The core package has no runtime dependencies.
 
 ```console
 python -m pip install --pre pipewhy
+pipewhy --help
 ```
 
-See [PyPI](https://pypi.org/project/pipewhy/) for published versions and
-[GitHub Releases](https://github.com/oakplume/pipewhy/releases) for wheel downloads
-and checksums. The [installation guide](https://pipewhy-68315.web.app/getting_started/installation.html)
-also describes building and installing a local wheel.
+Start with the [fixture quickstart](docs/getting_started/quickstart.md).
+Optional `cpu`, `cuda` and `enron` extras provide native execution and the pinned
+Enron connector; [installation](docs/getting_started/installation.md) covers them.
+CUDA is experimental and has separate hardware requirements.
 
-## Dependencies
+## Explore the evidence
 
-The **core wheel has no runtime dependencies**. Optional extras enable specific
-features; Poetry locks the development and documentation environments separately.
+- Compare retained snapshots and investigate changes through declared lineage.
+- Query retained captures and export checksummed reports.
+- Resume local workers from durable attempts.
 
-| Extra | Purpose | Main dependencies |
-| --- | --- | --- |
-| `cpu` | Native CPU fingerprints | NumPy, Numba |
-| `cuda` | Experimental CUDA execution | NumPy, Numba, numba-cuda, CUDA bindings and compiler/runtime payloads |
-| `enron` | Parquet-backed Enron source | PyArrow |
+Read the [user guide](https://pipewhy-68315.web.app/user_guide/) and
+[API reference](https://pipewhy-68315.web.app/reference/), or download the
+[offline documentation](https://pipewhy-68315.web.app/pipewhy-docs.zip).
 
-Python **3.14** and Poetry **2.5.x** are required for development. Current
-qualification uses CPython 3.14.7. Exact dependency constraints live in
-[pyproject.toml](pyproject.toml) and [poetry.lock](poetry.lock). Read the
-[CUDA guide](docs/user_guide/cuda.md) before enabling that backend.
+## Work on the project
 
-## Installation from sources
+Use Poetry 2.5.x and the project `.venv`. The [developer guide](docs/development/contributing.md)
+covers setup, Black, ty, dependency checks and the 95% unit-coverage requirement.
+See [building docs](docs/development/documentation.md) for local previews.
 
-From the repository root:
-
-```console
-poetry config virtualenvs.in-project true --local
-poetry sync
-poetry run pipewhy --help
-```
-
-This creates the project `.venv`. Use the Poetry executable from your tool environment if `poetry` is not on your PATH.
-
-For native CPU execution and the Enron source:
-
-```console
-poetry sync --extras cpu --extras enron
-```
-
-Include every extra you intend to keep when running `poetry sync`. Fixtures and
-the Enron corpus are external source data; they are not bundled in the wheel.
-
-## A first snapshot
-
-Capture the fixture supplied with this checkout using the reference backend:
-
-```console
-poetry run pipewhy scan fixture --config examples/local-fixture.toml --source-version baseline-v1 --retain value --format json
-```
-
-The example writes to `.artifacts/local-snapshots` and uses repository test data.
-Value retention here is explicit. The [quickstart](docs/getting_started/quickstart.md)
-continues with changed and missing observations, comparisons and saved reports.
-For a repeatable demonstration, use the PowerShell 7
-[local slice script](examples/run-local-slice.ps1).
-
-## Documentation
-
-Read the **[PipeWhy documentation](https://pipewhy-68315.web.app/)** for getting
-started, the user guide, API reference and developer guide. It includes search,
-section navigation and light/dark modes.
-
-To build the static HTML and offline ZIP from the source checkout:
-
-```console
-poetry sync --with docs
-poetry run python tools/build_docs.py
-```
-
-Open `docs/_build/html/index.html`, or extract `dist/pipewhy-docs.zip` and open
-`index.html`. The [documentation build guide](docs/development/documentation.md)
-describes local previews and the generated files.
-
-## Background
-
-PipeWhy separates source identity, normalized representation, fingerprints,
-observations and lineage evidence. Comparisons carry that context forward so a
-report can distinguish detected drift from missing or incompatible information.
-Saved queries work with the core package without reopening source data.
-
-The [architecture guide](docs/development/architecture.rst) links the versioned
-contracts and acceptance records. Local benchmark results retain their measured
-hardware, source and dependency provenance; they are not universal performance claims.
-
-## Getting help
-
-Use the [issue tracker](https://github.com/oakplume/pipewhy/issues) for bugs,
-questions and proposals. Include the package version, command or API call,
-backend, expected result and a minimal reproducible example. Keep private data
-and credentials out of reports. `poetry run pipewhy --help` lists CLI commands.
-
-## Development and contributing
-
-Follow the [contributor requirements](CONTRIBUTING.md)
-and [developer guide](docs/development/contributing.md). Work in small, meaningful
-commits tied to issues. Tests must check behavior, including failure paths.
-
-```console
-poetry run python tools/quality.py
-poetry run python -m pytest tests/gates tests/integration
-poetry run python tools/build_docs.py
-poetry build
-```
-
-The quality gate enforces Black, `ty`, dependency checks and pytest under
-Coverage.py, with at least **95% statement and combined coverage** and no coverage
-exclusions. CI also builds the documentation with warnings treated as errors,
-rebuilds the source distribution and checks clean installed packages for silent
-runtime breaks. See the [packaging guide](docs/development/packaging.md).
+[Source and issues](https://github.com/oakplume/pipewhy) require repository access.
 
 ## License
 
-Current package metadata is **`LicenseRef-Proprietary`**. No public open-source
-license has been selected. Distribution preparation does not grant redistribution
-rights or authorize publication.
+Version `0.1.0.dev0` is a development prerelease with `LicenseRef-Proprietary`
+metadata. Redistribution rights have not been granted.
