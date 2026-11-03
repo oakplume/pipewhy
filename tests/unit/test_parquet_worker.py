@@ -8,7 +8,7 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
 
-from pipewhy.formats._parquet_protocol import (
+from pipewhy.formats._record_protocol import (
     FrameError,
     FrameLimits,
     read_complete_frames,

@@ -1,5 +1,11 @@
 """Shared input boundaries for structured format readers."""
 
+from pipewhy.formats.avro_reader import (
+    AvroReadError,
+    AvroWorkerLimits,
+    read_avro_batches,
+)
+from pipewhy.formats.avro_schema import AvroField, AvroLimits, AvroSchema
 from pipewhy.formats.source import (
     LocalSourceError,
     SourceError,
@@ -29,8 +35,15 @@ from pipewhy.formats.parquet_reader import (
     read_parquet_batches,
 )
 from pipewhy.formats.parquet_schema import ParquetField, ParquetLimits, ParquetSchema
+from pipewhy.formats.tsv_reader import TsvReadError, iter_tsv_batches
+from pipewhy.formats.tsv_schema import TsvSchema
 
 __all__ = [
+    "AvroField",
+    "AvroLimits",
+    "AvroReadError",
+    "AvroSchema",
+    "AvroWorkerLimits",
     "CsvField",
     "CsvLimits",
     "CsvReadError",
@@ -51,10 +64,14 @@ __all__ = [
     "ParquetWorkerLimits",
     "SourceError",
     "SourceOpener",
+    "TsvReadError",
+    "TsvSchema",
     "csv_field_character_limit",
     "iter_csv_batches",
     "iter_json_document_batches",
     "iter_jsonl_batches",
+    "iter_tsv_batches",
     "read_parquet_batches",
+    "read_avro_batches",
     "verified_local_file",
 ]

@@ -6,7 +6,7 @@ import re
 from typing import cast
 
 from pipewhy.formats._parquet_decode import ParquetDecodeError, decode_in_worker
-from pipewhy.formats._parquet_protocol import FrameError, FrameLimits, FrameWriter
+from pipewhy.formats._record_protocol import FrameError, FrameLimits, FrameWriter
 from pipewhy.formats.parquet_schema import ParquetLimits, ParquetSchema
 from pipewhy.formats.source import SourceError, verified_local_file
 from pipewhy.normalize.profiles import Profile

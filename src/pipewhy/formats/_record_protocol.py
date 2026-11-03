@@ -1,4 +1,4 @@
-"""Bounded binary result frames for a supervised Parquet decoder."""
+"""Bounded binary result frames for supervised format decoders."""
 
 from array import array
 from dataclasses import dataclass
@@ -8,6 +8,7 @@ from struct import Struct, iter_unpack
 from typing import BinaryIO
 import unicodedata
 
+from pipewhy.formats.avro_schema import AvroLimits, AvroSchema
 from pipewhy.formats.parquet_schema import ParquetLimits, ParquetSchema
 from pipewhy.normalize.batches import RecordBatch, batch_views
 from pipewhy.normalize.profiles import Profile
@@ -30,7 +31,7 @@ class FrameLimits:
             or type(self.total_bytes) is not int
             or not 2 * _HEADER.size + 65 + 40 <= self.total_bytes <= 2**63 - 1
         ):
-            raise ValueError("Invalid Parquet worker frame limits")
+            raise ValueError("Invalid Record worker frame limits")
 
 
 class FrameError(ValueError):
@@ -42,9 +43,9 @@ def _read_exact(source: BinaryIO, size: int) -> bytes:
     while len(data) < size:
         chunk = source.read(size - len(data))
         if type(chunk) is not bytes or not chunk:
-            raise FrameError("Truncated Parquet worker frame")
+            raise FrameError("Truncated Record worker frame")
         if len(chunk) > size - len(data):
-            raise FrameError("Parquet worker stream exceeded its requested read")
+            raise FrameError("Record worker stream exceeded its requested read")
         data.extend(chunk)
     return bytes(data)
 
@@ -55,11 +56,14 @@ class FrameWriter:
         destination: BinaryIO,
         limits: FrameLimits,
         *,
-        schema: ParquetSchema,
+        schema: ParquetSchema | AvroSchema,
         profile: Profile | str,
     ):
-        if type(limits) is not FrameLimits or type(schema) is not ParquetSchema:
-            raise TypeError("Parquet worker schema and frame limits are required")
+        if type(limits) is not FrameLimits or type(schema) not in (
+            ParquetSchema,
+            AvroSchema,
+        ):
+            raise TypeError("Record worker schema and frame limits are required")
         self.destination = destination
         self.limits = limits
         self.profile = Profile(profile)
@@ -76,31 +80,31 @@ class FrameWriter:
 
     def _write(self, kind: bytes, payload: bytes) -> None:
         if self.finished:
-            raise FrameError("Parquet worker output is already complete")
+            raise FrameError("Record worker output is already complete")
         if (
             len(payload) > self.limits.frame_bytes
             or self.total + _HEADER.size + len(payload) > self.limits.total_bytes
         ):
-            raise FrameError("Parquet worker output limit exceeded")
+            raise FrameError("Record worker output limit exceeded")
         data = _HEADER.pack(kind, len(payload)) + payload
         if self.destination.write(data) != len(data):
-            raise FrameError("Parquet worker output write was incomplete")
+            raise FrameError("Record worker output write was incomplete")
         self.total += len(data)
         if kind != b"D":
             self.digest.update(data)
 
     def write_batch(self, batch: RecordBatch) -> None:
         if batch.profile_id != self.profile.identity:
-            raise FrameError("Parquet worker batch profile mismatch")
+            raise FrameError("Record worker batch profile mismatch")
         words, offsets, lengths = batch_views(batch.words, batch.offsets, batch.lengths)
         if not offsets or len(offsets) > 2**32 - 1 or len(words) > 2**32 - 1:
-            raise FrameError("Invalid Parquet worker batch dimensions")
+            raise FrameError("Invalid Record worker batch dimensions")
         size = _COUNTS.size + 16 * len(offsets) + 8 * len(words)
         if (
             size > self.limits.frame_bytes
             or self.total + _HEADER.size + size > self.limits.total_bytes
         ):
-            raise FrameError("Parquet worker output limit exceeded")
+            raise FrameError("Record worker output limit exceeded")
         data = bytearray(size)
         _COUNTS.pack_into(data, 0, len(offsets), len(words))
         position = _COUNTS.size
@@ -116,11 +120,14 @@ class FrameWriter:
 
 
 def _validate_record(
-    record: memoryview, schema: ParquetSchema, field_bytes: int, profile: Profile
+    record: memoryview,
+    schema: ParquetSchema | AvroSchema,
+    field_bytes: int,
+    profile: Profile,
 ) -> None:
     fields = sorted(schema.fields, key=lambda field: field.field_id)
     if record[2] != len(fields):
-        raise FrameError("Parquet worker record does not match its schema")
+        raise FrameError("Record worker record does not match its schema")
     position = 3
     for field in fields:
         identifier, kind, size = record[position : position + 3]
@@ -128,51 +135,51 @@ def _validate_record(
         value = record[position : position + size]
         position += size
         if identifier != field.field_id:
-            raise FrameError("Parquet worker field identity mismatch")
+            raise FrameError("Record worker field identity mismatch")
         if kind == TypeCode.NULL and field.nullable and size == 0:
             continue
-        if field.kind == "int64":
+        if field.kind in ("int64", "long"):
             if size != 1 or not (
                 (kind == TypeCode.UINT64 and value[0] < 2**63)
                 or (kind == TypeCode.INT64 and value[0] >= 2**63)
             ):
-                raise FrameError("Invalid Parquet integer record")
+                raise FrameError("Invalid record integer record")
         else:
             if kind != TypeCode.TEXT or size < 1 or value[0] > field_bytes:
-                raise FrameError("Invalid Parquet text record")
+                raise FrameError("Invalid record text record")
             byte_count = value[0]
             if size != 1 + (byte_count + 7) // 8:
-                raise FrameError("Invalid Parquet text length")
+                raise FrameError("Invalid record text length")
             raw = b"".join(word.to_bytes(8, "little") for word in value[1:])
             if any(raw[byte_count:]):
-                raise FrameError("Invalid Parquet text padding")
+                raise FrameError("Invalid record text padding")
             try:
                 text = raw[:byte_count].decode("utf-8")
             except UnicodeDecodeError:
-                raise FrameError("Invalid Parquet text encoding") from None
+                raise FrameError("Invalid record text encoding") from None
             if (
                 profile is Profile.LOGICAL
                 and unicodedata.normalize("NFC", text) != text
             ):
-                raise FrameError(
-                    "Parquet text does not match its normalization profile"
-                )
+                raise FrameError("record text does not match its normalization profile")
 
 
 def read_complete_frames(
     source: BinaryIO,
     *,
-    schema: ParquetSchema,
-    limits: ParquetLimits,
+    schema: ParquetSchema | AvroSchema,
+    limits: ParquetLimits | AvroLimits,
     frame_limits: FrameLimits,
     profile: Profile | str = Profile.STRICT,
 ) -> tuple[RecordBatch, ...]:
     if (
-        type(schema) is not ParquetSchema
-        or type(limits) is not ParquetLimits
+        not (
+            (type(schema) is ParquetSchema and type(limits) is ParquetLimits)
+            or (type(schema) is AvroSchema and type(limits) is AvroLimits)
+        )
         or type(frame_limits) is not FrameLimits
     ):
-        raise TypeError("Parquet worker requires explicit schema and limits")
+        raise TypeError("Record worker requires explicit schema and limits")
     selected = Profile(profile)
     header = _read_exact(source, _HEADER.size)
     kind, size = _HEADER.unpack(header)
@@ -182,12 +189,12 @@ def read_complete_frames(
         or size > frame_limits.frame_bytes
         or _HEADER.size + size > frame_limits.total_bytes
     ):
-        raise FrameError("Invalid Parquet worker identity frame")
+        raise FrameError("Invalid Record worker identity frame")
     identity = _read_exact(source, size)
     if identity != b"\x01" + bytes.fromhex(schema.identity) + bytes.fromhex(
         selected.identity
     ):
-        raise FrameError("Parquet worker identity mismatch")
+        raise FrameError("Record worker identity mismatch")
     total, count = _HEADER.size + size, 0
     digest = sha256(header + identity)
     batches = []
@@ -198,7 +205,7 @@ def read_complete_frames(
             size > frame_limits.frame_bytes
             or total + _HEADER.size + size > frame_limits.total_bytes
         ):
-            raise FrameError("Parquet worker output limit exceeded")
+            raise FrameError("Record worker output limit exceeded")
         total += _HEADER.size + size
         payload = _read_exact(source, size)
         if kind == b"D":
@@ -208,10 +215,10 @@ def read_complete_frames(
                 or payload[_WORD.size :] != digest.digest()
                 or source.read(1) != b""
             ):
-                raise FrameError("Invalid Parquet worker completion")
+                raise FrameError("Invalid Record worker completion")
             return tuple(batches)
         if kind != b"B" or size < _COUNTS.size:
-            raise FrameError("Invalid Parquet worker frame")
+            raise FrameError("Invalid Record worker frame")
         digest.update(header)
         digest.update(payload)
         records, word_count = _COUNTS.unpack_from(payload)
@@ -221,9 +228,9 @@ def read_complete_frames(
             or word_count > limits.batch_words
             or count + records > limits.max_records
         ):
-            raise FrameError("Invalid Parquet worker batch dimensions")
+            raise FrameError("Invalid Record worker batch dimensions")
         if size != _COUNTS.size + 16 * records + 8 * word_count:
-            raise FrameError("Invalid Parquet worker frame length")
+            raise FrameError("Invalid Record worker frame length")
         values = iter_unpack(">Q", payload[_COUNTS.size :])
         offsets = array("Q", (next(values)[0] for _ in range(records)))
         lengths = array("Q", (next(values)[0] for _ in range(records)))
@@ -231,16 +238,16 @@ def read_complete_frames(
         try:
             pool, starts, sizes = batch_views(words, offsets, lengths)
         except TypeError, ValueError:
-            raise FrameError("Invalid Parquet worker record framing") from None
+            raise FrameError("Invalid Record worker record framing") from None
         cursor = 0
         for offset, length in zip(starts, sizes, strict=True):
             if offset != cursor:
-                raise FrameError("Parquet worker records must be contiguous")
+                raise FrameError("Record worker records must be contiguous")
             _validate_record(
                 pool[offset : offset + length], schema, limits.field_bytes, selected
             )
             cursor += length
         if cursor != len(pool):
-            raise FrameError("Parquet worker batch has unreferenced words")
+            raise FrameError("Record worker batch has unreferenced words")
         batches.append(RecordBatch(selected.identity, words, offsets, lengths))
         count += records

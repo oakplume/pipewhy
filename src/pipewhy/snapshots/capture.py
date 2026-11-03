@@ -8,17 +8,21 @@ from pipewhy.adapters.enron import SourceManifest
 from pipewhy.adapters.enron.source import CAPTURE_FORMAT as ENRON_CAPTURE_FORMAT
 from pipewhy.normalize.profiles import Profile
 from pipewhy.formats.csv_schema import CsvSchema
+from pipewhy.formats.tsv_schema import TsvSchema
 from pipewhy.formats.jsonl_schema import JsonlSchema
 from pipewhy.formats.json_schema import JsonDocumentSchema
 from pipewhy.formats.parquet_schema import ParquetSchema
+from pipewhy.formats.avro_schema import AvroSchema
 from pipewhy.snapshots.manifest import canonical_json, decode_json
 
 CAPTURE_FORMAT = "pipewhy.local-capture"
 CAPTURE_VERSION = 1
 CSV_CAPTURE_FORMAT = "pipewhy.csv-capture"
+TSV_CAPTURE_FORMAT = "pipewhy.tsv-capture"
 JSONL_CAPTURE_FORMAT = "pipewhy.jsonl-capture"
 JSON_DOCUMENT_CAPTURE_FORMAT = "pipewhy.json-document-capture"
 PARQUET_CAPTURE_FORMAT = "pipewhy.parquet-capture"
+AVRO_CAPTURE_FORMAT = "pipewhy.avro-capture"
 
 
 def capture_arrays(
@@ -32,9 +36,11 @@ def capture_arrays(
     profile: Profile,
     source_manifest: SourceManifest | None = None,
     csv_schema: CsvSchema | None = None,
+    tsv_schema: TsvSchema | None = None,
     jsonl_schema: JsonlSchema | None = None,
     json_document_schema: JsonDocumentSchema | None = None,
     parquet_schema: ParquetSchema | None = None,
+    avro_schema: AvroSchema | None = None,
 ) -> dict[str, Buffer]:
     if (
         sum(
@@ -42,9 +48,11 @@ def capture_arrays(
             for value in (
                 source_manifest,
                 csv_schema,
+                tsv_schema,
                 jsonl_schema,
                 json_document_schema,
                 parquet_schema,
+                avro_schema,
             )
         )
         > 1
@@ -58,6 +66,9 @@ def capture_arrays(
     elif csv_schema is not None:
         capture_format = CSV_CAPTURE_FORMAT
         source_details = {"csv_schema": csv_schema.descriptor}
+    elif tsv_schema is not None:
+        capture_format = TSV_CAPTURE_FORMAT
+        source_details = {"tsv_schema": tsv_schema.descriptor}
     elif jsonl_schema is not None:
         capture_format = JSONL_CAPTURE_FORMAT
         source_details = {"jsonl_schema": jsonl_schema.descriptor}
@@ -67,6 +78,9 @@ def capture_arrays(
     elif parquet_schema is not None:
         capture_format = PARQUET_CAPTURE_FORMAT
         source_details = {"parquet_schema": parquet_schema.descriptor}
+    elif avro_schema is not None:
+        capture_format = AVRO_CAPTURE_FORMAT
+        source_details = {"avro_schema": avro_schema.descriptor}
     if source_details:
         source_details["lineage_failures"] = list(lineage.failures)
     arrays = {"c1_" + name: values for name, values in artifacts.items()}

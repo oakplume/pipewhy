@@ -11,6 +11,8 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
 
+import pipewhy.formats._local_worker as local_worker
+
 from pipewhy.formats import (
     ParquetField,
     ParquetLimits,
@@ -237,7 +239,7 @@ def test_reader_rejects_untyped_configuration(tmp_path):
 
 def test_environment_does_not_forward_unrelated_secrets(monkeypatch):
     monkeypatch.setenv("PIPEWHY_TEST_SECRET", "not-a-real-secret")
-    assert "PIPEWHY_TEST_SECRET" not in parquet_reader._environment()
+    assert "PIPEWHY_TEST_SECRET" not in local_worker.worker_environment()
 
 
 def test_worker_failure_file_accepts_only_bounded_known_codes(tmp_path):
@@ -258,7 +260,7 @@ def test_platform_dispatch_and_environment_are_explicit(tmp_path, monkeypatch):
     monkeypatch.setattr(platform, "machine", lambda: "x86_64")
     seen = {}
     monkeypatch.setattr(
-        parquet_reader, "run_linux_worker", lambda **kwargs: seen.update(kwargs)
+        local_worker, "run_linux_worker", lambda **kwargs: seen.update(kwargs)
     )
     monkeypatch.setenv("PIPEWHY_TEST_SECRET", "not-a-real-secret")
     parquet_reader._launch(tmp_path, worker_limits())

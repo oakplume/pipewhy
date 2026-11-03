@@ -196,6 +196,116 @@ def check_enron() -> None:
         raise ValueError("Installed Enron reader differs from the C2 reference")
 
 
+def _check_format_records(batches) -> None:
+    from pipewhy.normalize.batches import batch_views
+    from pipewhy.normalize.records import encode_record
+
+    actual = []
+    for batch in batches:
+        words, offsets, lengths = batch_views(batch.words, batch.offsets, batch.lengths)
+        actual.extend(
+            tuple(words[offset : offset + length])
+            for offset, length in zip(offsets, lengths, strict=True)
+        )
+    expected = [
+        tuple(encode_record([(1, value), (2, label)]).words)
+        for value, label in ((-1, "café"), (2, None))
+    ]
+    if actual != expected:
+        raise ValueError("Installed format reader differs from the C2 reference")
+
+
+def check_avro() -> None:
+    from hashlib import sha256
+    import json
+
+    from avro.datafile import DataFileWriter
+    from avro.io import DatumWriter
+    from avro.schema import parse
+    from pipewhy.formats import (
+        AvroField,
+        AvroLimits,
+        AvroSchema,
+        AvroWorkerLimits,
+        read_avro_batches,
+    )
+
+    writer_schema = {
+        "type": "record",
+        "name": "Orders",
+        "fields": [
+            {"name": "id", "type": "long"},
+            {"name": "label", "type": ["null", "string"]},
+        ],
+    }
+    schema = AvroSchema(
+        json.dumps(writer_schema),
+        (AvroField(1, "id", "long"), AvroField(2, "label", "string", True)),
+        ("null",),
+    )
+    limits = AvroLimits(
+        100000, 10000, 10, 10000, 10, 10, 10000, 10000, 100, 100, 1000, 10, 1000
+    )
+    worker = AvroWorkerLimits(1073741824, 15000, 4000, 10000)
+    with TemporaryDirectory(prefix="pipewhy-avro-smoke-") as directory:
+        path = Path(directory) / "records.avro"
+        with path.open("wb") as stream:
+            with DataFileWriter(
+                stream, DatumWriter(), parse(json.dumps(writer_schema)), codec="null"
+            ) as writer:
+                writer.append({"id": -1, "label": "café"})
+                writer.append({"id": 2, "label": None})
+        version = sha256(path.read_bytes()).hexdigest()
+        _check_format_records(
+            read_avro_batches(
+                path,
+                sha256_hex=version,
+                schema=schema,
+                limits=limits,
+                worker_limits=worker,
+            )
+        )
+
+
+def check_parquet() -> None:
+    from hashlib import sha256
+
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+    from pipewhy.formats import (
+        ParquetField,
+        ParquetLimits,
+        ParquetSchema,
+        ParquetWorkerLimits,
+        read_parquet_batches,
+    )
+
+    schema = ParquetSchema(
+        (ParquetField(1, "id", "int64"), ParquetField(2, "label", "text", True))
+    )
+    limits = ParquetLimits(100000, 90000, 10000, 10000, 1000, 10, 10, 10, 1000, 100)
+    worker = ParquetWorkerLimits(1073741824, 15000, 4000, 10000)
+    table = pa.Table.from_pylist(
+        [{"id": -1, "label": "café"}, {"id": 2, "label": None}],
+        schema=pa.schema(
+            [pa.field("id", pa.int64(), nullable=False), pa.field("label", pa.string())]
+        ),
+    )
+    with TemporaryDirectory(prefix="pipewhy-parquet-smoke-") as directory:
+        path = Path(directory) / "records.parquet"
+        pq.write_table(table, path, compression="zstd")
+        version = sha256(path.read_bytes()).hexdigest()
+        _check_format_records(
+            read_parquet_batches(
+                path,
+                sha256_hex=version,
+                schema=schema,
+                limits=limits,
+                worker_limits=worker,
+            )
+        )
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("version")
@@ -204,6 +314,8 @@ def main() -> int:
     parser.add_argument("--cpu", action="store_true")
     parser.add_argument("--cuda", action="store_true")
     parser.add_argument("--enron", action="store_true")
+    parser.add_argument("--avro", action="store_true")
+    parser.add_argument("--parquet", action="store_true")
     arguments = parser.parse_args()
     check_installation(arguments.version, arguments.environment, arguments.source)
     if arguments.cpu:
@@ -213,6 +325,10 @@ def main() -> int:
         check_cuda_compiler()
     if arguments.enron:
         check_enron()
+    if arguments.avro:
+        check_avro()
+    if arguments.parquet:
+        check_parquet()
     return 0
 
 

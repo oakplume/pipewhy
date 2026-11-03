@@ -12,6 +12,7 @@ from typing import BinaryIO
 
 from pipewhy.formats.csv_schema import CsvField, CsvLimits, CsvSchema
 from pipewhy.formats.source import SourceError, SourceOpener, open_verified_source
+from pipewhy.formats.tsv_schema import TsvSchema
 from pipewhy.normalize.batches import RecordBatch
 from pipewhy.normalize.profiles import Profile
 from pipewhy.normalize.records import encode_record
@@ -132,16 +133,16 @@ def csv_field_character_limit() -> int:
     return csv.field_size_limit()
 
 
-def iter_csv_batches(
+def _iter_delimited_batches(
     path: Path | SourceOpener,
     *,
     sha256_hex: str,
-    schema: CsvSchema,
+    schema: CsvSchema | TsvSchema,
     limits: CsvLimits,
     profile: Profile | str = Profile.STRICT,
 ) -> Generator[RecordBatch]:
     """Yield provisional C2 batches; only full exhaustion verifies the source."""
-    if type(schema) is not CsvSchema or type(limits) is not CsvLimits:
+    if type(schema) not in (CsvSchema, TsvSchema) or type(limits) is not CsvLimits:
         raise TypeError("CSV reader requires a CsvSchema and CsvLimits")
     if len(schema.fields) > limits.field_count:
         raise ValueError("CSV schema exceeds the field-count limit")
@@ -155,7 +156,11 @@ def iter_csv_batches(
         ) as source:
             lines = _RecordLines(source, limits.record_bytes, schema.encoding)
             rows = csv.reader(
-                lines, delimiter=",", quotechar='"', doublequote=True, strict=True
+                lines,
+                delimiter="\t" if type(schema) is TsvSchema else ",",
+                quotechar='"',
+                doublequote=True,
+                strict=True,
             )
             header = next(rows, None)
             lines.finish_record()
@@ -217,3 +222,18 @@ def iter_csv_batches(
     except ValueError as error:
         reason = str(error) if str(error).startswith("CSV_") else "CSV_SOURCE_INVALID"
         raise CsvReadError(reason, count) from None
+
+
+def iter_csv_batches(
+    path: Path | SourceOpener,
+    *,
+    sha256_hex: str,
+    schema: CsvSchema,
+    limits: CsvLimits,
+    profile: Profile | str = Profile.STRICT,
+) -> Generator[RecordBatch]:
+    if type(schema) is not CsvSchema:
+        raise TypeError("CSV reader requires a CsvSchema and CsvLimits")
+    yield from _iter_delimited_batches(
+        path, sha256_hex=sha256_hex, schema=schema, limits=limits, profile=profile
+    )

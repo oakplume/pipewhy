@@ -1,2 +1,4 @@
 benchmarks/*.json -text whitespace=cr-at-eol
 benchmarks/*.sha256 -text
+
+tests/fixtures/tsv/*.tsv -text

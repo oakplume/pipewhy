@@ -6,7 +6,7 @@ from typing import BinaryIO, cast
 
 import pytest
 
-from pipewhy.formats._parquet_protocol import (
+from pipewhy.formats._record_protocol import (
     FrameError,
     FrameLimits,
     FrameWriter,
@@ -169,7 +169,7 @@ def test_mismatched_record_values_are_rejected(fields):
 
 def test_text_field_size_is_checked():
     data = write_frames([batch([[(1, 1), (2, "café")]])])
-    with pytest.raises(FrameError, match="Invalid Parquet text"):
+    with pytest.raises(FrameError, match="Invalid record text"):
         read_frames(data, configured_limits=replace(limits(), field_bytes=2))
 
 

@@ -20,6 +20,7 @@ pipewhy = "pipewhy.cli:main"
 [project.optional-dependencies]
 enron = ["pyarrow (==26.0.0)"]
 parquet = ["pyarrow (==26.0.0)"]
+avro = ["avro (==1.12.2)"]
 cpu = ["numpy (==2.4.6)", "numba (>=0.68.1,<0.69)"]
 cuda = [
     "cuda-bindings (>=12.9.10,<13)",
@@ -41,6 +42,7 @@ build-backend = "uv_build"
 requires-poetry = ">=2.5,<2.6"
 
 [tool.poetry.group.dev.dependencies]
+avro = "==1.12.2"
 pyarrow = "==26.0.0"
 # Unit/native fixtures import NumPy directly; keep every resolver path qualified.
 numpy = "==2.4.6"

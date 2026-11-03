@@ -15,13 +15,22 @@ from pipewhy.adapters.enron.source import (
 )
 
 from pipewhy.cli.capture import CAPTURE_FORMAT, CAPTURE_VERSION, LOCAL_RECORD_SCHEMA_ID
-from pipewhy.formats import CsvSchema, JsonlSchema, JsonDocumentSchema, ParquetSchema
+from pipewhy.formats import (
+    AvroSchema,
+    CsvSchema,
+    TsvSchema,
+    JsonlSchema,
+    JsonDocumentSchema,
+    ParquetSchema,
+)
 from pipewhy.model.identities import require_sha256
 from pipewhy.snapshots.capture import (
     CSV_CAPTURE_FORMAT,
+    TSV_CAPTURE_FORMAT,
     JSONL_CAPTURE_FORMAT,
     JSON_DOCUMENT_CAPTURE_FORMAT,
     PARQUET_CAPTURE_FORMAT,
+    AVRO_CAPTURE_FORMAT,
 )
 from pipewhy.compare import ArtifactObservations, ComparisonContext
 from pipewhy.compare.observations import ROW_COLUMNS
@@ -44,7 +53,9 @@ from pipewhy.snapshots.manifest import _fields, canonical_json, decode_json
 from pipewhy.snapshots.store import Snapshot
 
 _FORMAT_CAPTURES = {
+    AVRO_CAPTURE_FORMAT: ("Avro", "avro_schema", AvroSchema, "pipewhy.avro.v1:"),
     CSV_CAPTURE_FORMAT: ("CSV", "csv_schema", CsvSchema, "pipewhy.csv.v1:"),
+    TSV_CAPTURE_FORMAT: ("TSV", "tsv_schema", TsvSchema, "pipewhy.tsv.v1:"),
     JSONL_CAPTURE_FORMAT: (
         "JSON Lines",
         "jsonl_schema",

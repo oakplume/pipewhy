@@ -14,9 +14,11 @@ operation timing, and missing data must remain visible in reports.
 
    fixtures
    csv
+   tsv
    jsonl
    json-documents
    parquet
+   avro
    normalization
    fingerprints
    snapshots

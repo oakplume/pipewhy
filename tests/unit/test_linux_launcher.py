@@ -11,7 +11,7 @@ import pytest
 
 from pipewhy.execution._linux_launcher import run_linux_worker
 from pipewhy.execution._worker_errors import WorkerLimitError
-from pipewhy.formats._parquet_protocol import FrameLimits, read_complete_frames
+from pipewhy.formats._record_protocol import FrameLimits, read_complete_frames
 from pipewhy.formats._parquet_worker import WorkerRequest
 from pipewhy.formats.parquet_schema import ParquetField, ParquetLimits, ParquetSchema
 from pipewhy.normalize.batches import batch_views
@@ -110,6 +110,7 @@ def test_invalid_configuration_is_rejected(tmp_path):
         {"memory_bytes": True},
         {"timeout_ms": 0},
         {"environment": {"key": 3}},
+        {"worker_kind": "untrusted.module"},
     ):
         with pytest.raises(ValueError):
             run_linux_worker(**cast(dict, kwargs | invalid))

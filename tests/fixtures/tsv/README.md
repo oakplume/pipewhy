@@ -1,0 +1,1 @@
+The UTF-8 fixture quoted.tsv was hand-authored for this project. It uses CRLF line endings, a tab inside a quoted field, a quoted multiline field, doubled quotes, an explicit null marker, an empty field and non-ASCII text. The expected logical values are stated independently in test_tsv_fixtures.py.

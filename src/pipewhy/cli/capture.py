@@ -10,14 +10,18 @@ from uuid import uuid4
 
 from pipewhy.adapters.enron import EnronAdapter, EnronConfiguration, prepare_source
 from pipewhy.adapters.csv import CsvAdapter, CsvSource
+from pipewhy.adapters.tsv import TsvAdapter, TsvSource
 from pipewhy.adapters.jsonl import JsonlAdapter, JsonlSource
 from pipewhy.adapters.json_document import JsonDocumentAdapter, JsonDocumentSource
 from pipewhy.adapters.parquet import ParquetAdapter, ParquetSource
+from pipewhy.adapters.avro import AvroAdapter, AvroSource
 from pipewhy.formats import (
     CsvReadError,
+    TsvReadError,
     JsonlReadError,
     JsonDocumentReadError,
     ParquetReadError,
+    AvroReadError,
 )
 from pipewhy.adapters.enron.reader import (
     EnronReadError,
@@ -60,9 +64,11 @@ def _plan_read(
         LocalFixtureAdapter
         | EnronAdapter
         | CsvAdapter
+        | TsvAdapter
         | JsonlAdapter
         | JsonDocumentAdapter
         | ParquetAdapter
+        | AvroAdapter
     ),
     artifact: int,
     source_version: str,
@@ -70,7 +76,15 @@ def _plan_read(
     batch_size: int,
 ) -> _ReadPlan:
     if isinstance(
-        adapter, (CsvAdapter, JsonlAdapter, JsonDocumentAdapter, ParquetAdapter)
+        adapter,
+        (
+            CsvAdapter,
+            TsvAdapter,
+            JsonlAdapter,
+            JsonDocumentAdapter,
+            ParquetAdapter,
+            AvroAdapter,
+        ),
     ):
         return _ReadPlan(
             None,
@@ -116,9 +130,11 @@ def scan_source(
     source: (
         SourceConfiguration
         | CsvSource
+        | TsvSource
         | JsonlSource
         | JsonDocumentSource
         | ParquetSource
+        | AvroSource
     ),
     store: LocalSnapshotStore,
     source_version: str,
@@ -140,7 +156,15 @@ def scan_source(
     clock changes during a capture.
     """
     local_format = isinstance(
-        source, (CsvSource, JsonlSource, JsonDocumentSource, ParquetSource)
+        source,
+        (
+            CsvSource,
+            TsvSource,
+            JsonlSource,
+            JsonDocumentSource,
+            ParquetSource,
+            AvroSource,
+        ),
     )
     if not local_format and source.kind not in ("local-fixture", "enron"):
         raise ValueError("Scan requires a local-fixture or enron source")
@@ -191,12 +215,16 @@ def scan_source(
         cuda_backend.fingerprint_batches_from_host((), context)
     if isinstance(source, CsvSource):
         adapter = CsvAdapter(source)
+    elif isinstance(source, TsvSource):
+        adapter = TsvAdapter(source)
     elif isinstance(source, JsonlSource):
         adapter = JsonlAdapter(source)
     elif isinstance(source, JsonDocumentSource):
         adapter = JsonDocumentAdapter(source)
     elif isinstance(source, ParquetSource):
         adapter = ParquetAdapter(source)
+    elif isinstance(source, AvroSource):
+        adapter = AvroAdapter(source)
     elif enron_settings is not None:
         adapter = EnronAdapter(prepare_source(enron_settings))
     else:
@@ -271,9 +299,11 @@ def scan_source(
                             )
                         except (
                             CsvReadError,
+                            TsvReadError,
                             JsonlReadError,
                             JsonDocumentReadError,
                             ParquetReadError,
+                            AvroReadError,
                         ) as error:
                             for name, checkpoint in checkpoints.items():
                                 del records[name][checkpoint:]
@@ -341,11 +371,13 @@ def scan_source(
             adapter.source.manifest if isinstance(adapter, EnronAdapter) else None
         ),
         csv_schema=source.schema if isinstance(source, CsvSource) else None,
+        tsv_schema=source.schema if isinstance(source, TsvSource) else None,
         jsonl_schema=source.schema if isinstance(source, JsonlSource) else None,
         json_document_schema=(
             source.schema if isinstance(source, JsonDocumentSource) else None
         ),
         parquet_schema=source.schema if isinstance(source, ParquetSource) else None,
+        avro_schema=source.schema if isinstance(source, AvroSource) else None,
     )
     return store.publish(metadata, arrays)
 

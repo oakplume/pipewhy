@@ -179,3 +179,41 @@ def test_native_cpu_smoke_rejects_broken_aggregation_or_streaming(
     monkeypatch.setattr(f"pipewhy.fingerprint.cpu.{operation}", broken)
     with pytest.raises(ValueError, match=message):
         package_smoke.check_cpu()
+
+
+@pytest.mark.parametrize("kind", ["avro", "parquet"])
+def test_format_package_smoke_checks_real_records(kind):
+    getattr(package_smoke, "check_" + kind)()
+
+
+@pytest.mark.parametrize("kind", ["avro", "parquet"])
+def test_format_package_smoke_rejects_empty_results(monkeypatch, kind):
+    import pipewhy.formats as formats
+
+    monkeypatch.setattr(
+        formats, "read_" + kind + "_batches", lambda *args, **kwargs: ()
+    )
+    with pytest.raises(ValueError, match="C2 reference"):
+        getattr(package_smoke, "check_" + kind)()
+
+
+def test_format_flags_dispatch_to_requested_checks(monkeypatch):
+    calls = []
+    monkeypatch.setattr(package_smoke, "check_installation", lambda *args: None)
+    monkeypatch.setattr(package_smoke, "check_avro", lambda: calls.append("avro"))
+    monkeypatch.setattr(package_smoke, "check_parquet", lambda: calls.append("parquet"))
+    monkeypatch.setattr(
+        "sys.argv",
+        ["package_smoke.py", "0.1", str(ROOT), str(SOURCE), "--avro", "--parquet"],
+    )
+    assert package_smoke.main() == 0 and calls == ["avro", "parquet"]
+
+
+def test_enron_flag_dispatches_to_its_check(monkeypatch):
+    calls = []
+    monkeypatch.setattr(package_smoke, "check_installation", lambda *args: None)
+    monkeypatch.setattr(package_smoke, "check_enron", lambda: calls.append("enron"))
+    monkeypatch.setattr(
+        "sys.argv", ["package_smoke.py", "0.1", str(ROOT), str(SOURCE), "--enron"]
+    )
+    assert package_smoke.main() == 0 and calls == ["enron"]

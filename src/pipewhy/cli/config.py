@@ -9,12 +9,15 @@ import tomllib
 
 from pipewhy.adapters.enron.cache import METADATA_LIMIT, SOURCE_LIMIT, _positive
 from pipewhy.adapters.csv import CsvSource
+from pipewhy.adapters.tsv import TsvSource
 from pipewhy.adapters.jsonl import JsonlSource
 from pipewhy.adapters.json_document import JsonDocumentSource
 from pipewhy.adapters.parquet import ParquetSource
+from pipewhy.adapters.avro import AvroSource
 from pipewhy.formats import (
     CsvLimits,
     CsvSchema,
+    TsvSchema,
     JsonlLimits,
     JsonlSchema,
     JsonDocumentLimits,
@@ -22,6 +25,9 @@ from pipewhy.formats import (
     ParquetLimits,
     ParquetSchema,
     ParquetWorkerLimits,
+    AvroLimits,
+    AvroSchema,
+    AvroWorkerLimits,
 )
 
 
@@ -48,9 +54,11 @@ class Configuration:
         str,
         SourceConfiguration
         | CsvSource
+        | TsvSource
         | JsonlSource
         | JsonDocumentSource
-        | ParquetSource,
+        | ParquetSource
+        | AvroSource,
     ]
 
 
@@ -85,9 +93,12 @@ def load_configuration(path: str | Path) -> Configuration:
     for name, value in document["sources"].items():
         if type(name) is not str or not name:
             raise ValueError("Configured source names must be nonempty strings")
-        if type(value) is dict and value.get("kind") == "csv":
+        if type(value) is dict and value.get("kind") in ("csv", "tsv"):
+            format_label = "CSV" if value["kind"] == "csv" else "TSV"
             source = _table(
-                value, ("kind", "path", "source_id", "schema", "limits"), "CSV source"
+                value,
+                ("kind", "path", "source_id", "schema", "limits"),
+                format_label + " source",
             )
             limits = _table(
                 source["limits"],
@@ -100,22 +111,32 @@ def load_configuration(path: str | Path) -> Configuration:
                     "batch_words",
                     "max_records",
                 ),
-                "CSV limits",
+                format_label + " limits",
             )
-            sources[name] = CsvSource(
-                source["source_id"],
-                _path(selected.parent, source["path"]),
-                CsvSchema.from_descriptor(source["schema"]),
-                CsvLimits(
-                    limits["source_bytes"],
-                    limits["record_bytes"],
-                    limits["field_bytes"],
-                    limits["field_count"],
-                    limits["batch_records"],
-                    limits["batch_words"],
-                    limits["max_records"],
-                ),
+            delimited_limits = CsvLimits(
+                limits["source_bytes"],
+                limits["record_bytes"],
+                limits["field_bytes"],
+                limits["field_count"],
+                limits["batch_records"],
+                limits["batch_words"],
+                limits["max_records"],
             )
+            source_path = _path(selected.parent, source["path"])
+            if source["kind"] == "csv":
+                sources[name] = CsvSource(
+                    source["source_id"],
+                    source_path,
+                    CsvSchema.from_descriptor(source["schema"]),
+                    delimited_limits,
+                )
+            else:
+                sources[name] = TsvSource(
+                    source["source_id"],
+                    source_path,
+                    TsvSchema.from_descriptor(source["schema"]),
+                    delimited_limits,
+                )
         elif type(value) is dict and value.get("kind") == "jsonl":
             source = _table(
                 value,
@@ -218,6 +239,37 @@ def load_configuration(path: str | Path) -> Configuration:
                 ParquetLimits(*(limits[name] for name in limit_names)),
                 ParquetWorkerLimits(*(worker[name] for name in worker_names)),
             )
+        elif type(value) is dict and value.get("kind") == "avro":
+            source = _table(
+                value,
+                ("kind", "path", "source_id", "schema", "limits", "worker"),
+                "Avro source",
+            )
+            limit_names = (
+                "source_bytes",
+                "metadata_bytes",
+                "metadata_entries",
+                "schema_bytes",
+                "schema_depth",
+                "field_count",
+                "compressed_block_bytes",
+                "decompressed_block_bytes",
+                "block_records",
+                "max_records",
+                "field_bytes",
+                "batch_records",
+                "batch_words",
+            )
+            worker_names = ("memory_bytes", "timeout_ms", "frame_bytes", "output_bytes")
+            limits = _table(source["limits"], limit_names, "Avro limits")
+            worker = _table(source["worker"], worker_names, "Avro worker limits")
+            sources[name] = AvroSource(
+                source["source_id"],
+                _path(selected.parent, source["path"]),
+                AvroSchema.from_descriptor(source["schema"]),
+                AvroLimits(*(limits[name] for name in limit_names)),
+                AvroWorkerLimits(*(worker[name] for name in worker_names)),
+            )
         elif type(value) is dict and value.get("kind") == "enron":
             required = {"kind", "path"}
             allowed = required | {"offline", "source_limit", "metadata_limit"}
@@ -234,7 +286,7 @@ def load_configuration(path: str | Path) -> Configuration:
             source = _table(value, ("kind", "path"), "source")
             if source["kind"] != "local-fixture" or type(source["kind"]) is not str:
                 raise ValueError(
-                    "Unsupported configured source kind; expected local-fixture, enron, csv, jsonl, json-document or parquet"
+                    "Unsupported configured source kind; expected local-fixture, enron, csv, tsv, jsonl, json-document, parquet or avro"
                 )
             sources[name] = SourceConfiguration(
                 source["kind"], _path(selected.parent, source["path"])

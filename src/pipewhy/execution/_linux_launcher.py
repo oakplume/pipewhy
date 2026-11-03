@@ -14,7 +14,12 @@ from pathlib import Path
 sys.path.insert(0,sys.argv[1])
 from pipewhy.execution._linux_guard import prepare_linux_worker
 prepare_linux_worker(memory_bytes=int(sys.argv[2]),parent_pid=int(sys.argv[3]),parent_tid=int(sys.argv[4]))
-from pipewhy.formats._parquet_worker import execute_staged_worker
+if sys.argv[6] == "parquet":
+    from pipewhy.formats._parquet_worker import execute_staged_worker
+elif sys.argv[6] == "avro":
+    from pipewhy.formats._avro_worker import execute_staged_worker
+else:
+    raise ValueError("Unsupported worker kind")
 sys.exit(execute_staged_worker(Path(sys.argv[5])))
 """
 
@@ -27,6 +32,7 @@ def run_linux_worker(
     memory_bytes: int,
     timeout_ms: int,
     environment: dict[str, str],
+    worker_kind: str = "parquet",
 ) -> None:
     if sys.platform != "linux" or platform.machine() != "x86_64":
         raise WorkerLimitError("WORKER_PLATFORM_UNSUPPORTED")
@@ -42,6 +48,8 @@ def run_linux_worker(
         or type(timeout_ms) is not int
         or not 1 <= timeout_ms < 2**32 - 1
         or type(environment) is not dict
+        or type(worker_kind) is not str
+        or worker_kind not in ("parquet", "avro")
         or any(
             type(key) is not str or type(value) is not str
             for key, value in environment.items()
@@ -58,6 +66,7 @@ def run_linux_worker(
         str(os.getpid()),
         str(get_native_id()),
         str(directory),
+        worker_kind,
     ]
     try:
         process = subprocess.Popen(
