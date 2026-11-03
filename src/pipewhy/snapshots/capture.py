@@ -10,6 +10,7 @@ from pipewhy.normalize.profiles import Profile
 from pipewhy.formats.csv_schema import CsvSchema
 from pipewhy.formats.jsonl_schema import JsonlSchema
 from pipewhy.formats.json_schema import JsonDocumentSchema
+from pipewhy.formats.parquet_schema import ParquetSchema
 from pipewhy.snapshots.manifest import canonical_json, decode_json
 
 CAPTURE_FORMAT = "pipewhy.local-capture"
@@ -17,6 +18,7 @@ CAPTURE_VERSION = 1
 CSV_CAPTURE_FORMAT = "pipewhy.csv-capture"
 JSONL_CAPTURE_FORMAT = "pipewhy.jsonl-capture"
 JSON_DOCUMENT_CAPTURE_FORMAT = "pipewhy.json-document-capture"
+PARQUET_CAPTURE_FORMAT = "pipewhy.parquet-capture"
 
 
 def capture_arrays(
@@ -32,6 +34,7 @@ def capture_arrays(
     csv_schema: CsvSchema | None = None,
     jsonl_schema: JsonlSchema | None = None,
     json_document_schema: JsonDocumentSchema | None = None,
+    parquet_schema: ParquetSchema | None = None,
 ) -> dict[str, Buffer]:
     if (
         sum(
@@ -41,6 +44,7 @@ def capture_arrays(
                 csv_schema,
                 jsonl_schema,
                 json_document_schema,
+                parquet_schema,
             )
         )
         > 1
@@ -60,6 +64,9 @@ def capture_arrays(
     elif json_document_schema is not None:
         capture_format = JSON_DOCUMENT_CAPTURE_FORMAT
         source_details = {"json_document_schema": json_document_schema.descriptor}
+    elif parquet_schema is not None:
+        capture_format = PARQUET_CAPTURE_FORMAT
+        source_details = {"parquet_schema": parquet_schema.descriptor}
     if source_details:
         source_details["lineage_failures"] = list(lineage.failures)
     arrays = {"c1_" + name: values for name, values in artifacts.items()}

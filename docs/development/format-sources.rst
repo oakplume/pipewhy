@@ -198,3 +198,14 @@ document framing explicitly::
 
 With the top-level store configuration shown above, pass the full SHA-256 digest
 to ``pipewhy scan orders --config pipewhy.toml --source-version DIGEST``.
+
+Parquet input boundaries
+------------------------
+
+``read_parquet_batches`` also accepts a trusted verified source opener. The
+reader stages its binary stream locally and independently checks its size and
+SHA-256 digest before starting the bounded worker. A failure in the opener's
+final verification prevents any decoded records from being returned. This
+interface allows storage adapters to supply verified streams; it does not itself
+implement a remote storage connector. Snapshot capture currently accepts local
+paths.

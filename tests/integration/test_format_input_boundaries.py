@@ -1,7 +1,11 @@
 from contextlib import contextmanager
 from hashlib import sha256
 from io import BytesIO
+import platform
+import sys
 
+import pyarrow as pa
+import pyarrow.parquet as pq
 import pytest
 
 from pipewhy.formats import (
@@ -14,9 +18,14 @@ from pipewhy.formats import (
     JsonlField,
     JsonlLimits,
     JsonlSchema,
+    ParquetField,
+    ParquetLimits,
+    ParquetSchema,
+    ParquetWorkerLimits,
     iter_csv_batches,
     iter_json_document_batches,
     iter_jsonl_batches,
+    read_parquet_batches,
 )
 from pipewhy.normalize.batches import batch_views
 from pipewhy.normalize.profiles import Profile
@@ -139,3 +148,68 @@ def test_same_typed_records_across_formats_and_verified_input_sources(
         == json_memory
         == expected
     )
+
+
+@pytest.mark.skipif(
+    not (
+        sys.platform == "win32"
+        or (sys.platform == "linux" and platform.machine() == "x86_64")
+    ),
+    reason="Qualified local worker platforms",
+)
+@pytest.mark.parametrize("profile", list(Profile))
+def test_parquet_records_match_other_formats_from_verified_inputs(tmp_path, profile):
+    output = BytesIO()
+    table = pa.Table.from_pylist(
+        [{"name": "café", "count": 3}, {"name": "e\u0301", "count": 4}],
+        schema=pa.schema(
+            [
+                pa.field("name", pa.string(), nullable=False),
+                pa.field("count", pa.int64(), nullable=False),
+            ]
+        ),
+    )
+    pq.write_table(table, output, row_group_size=1, compression="zstd")
+    content = output.getvalue()
+    path = tmp_path / "rows.parquet"
+    path.write_bytes(content)
+    digest = sha256(content).hexdigest()
+    schema = ParquetSchema(
+        (ParquetField(0, "name", "text"), ParquetField(1, "count", "int64"))
+    )
+    limits = ParquetLimits(100000, 90000, 10000, 10000, 1000, 10, 10, 1, 1000, 100)
+    memory = 512 * 1024 * 1024 if sys.platform == "win32" else 1024 * 1024 * 1024
+    worker = ParquetWorkerLimits(memory, 15000, 4000, 10000)
+
+    @contextmanager
+    def open_memory(version, byte_limit):
+        assert sha256(content).hexdigest() == version and len(content) <= byte_limit
+        with BytesIO(content) as stream:
+            yield stream
+        assert sha256(content).hexdigest() == version
+
+    local = decoded(
+        read_parquet_batches(
+            path,
+            sha256_hex=digest,
+            schema=schema,
+            limits=limits,
+            worker_limits=worker,
+            profile=profile,
+        )
+    )
+    controlled = decoded(
+        read_parquet_batches(
+            open_memory,
+            sha256_hex=digest,
+            schema=schema,
+            limits=limits,
+            worker_limits=worker,
+            profile=profile,
+        )
+    )
+    expected = [
+        tuple(encode_record([(0, name), (1, count)], profile=profile).words)
+        for name, count in (("café", 3), ("e\u0301", 4))
+    ]
+    assert local == controlled == expected

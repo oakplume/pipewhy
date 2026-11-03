@@ -23,6 +23,12 @@ from pipewhy.formats.json_schema import (
     JsonDocumentSchema,
     JsonField,
 )
+from pipewhy.formats.parquet_reader import (
+    ParquetReadError,
+    ParquetWorkerLimits,
+    read_parquet_batches,
+)
+from pipewhy.formats.parquet_schema import ParquetField, ParquetLimits, ParquetSchema
 
 __all__ = [
     "CsvField",
@@ -38,11 +44,17 @@ __all__ = [
     "JsonlReadError",
     "JsonlSchema",
     "LocalSourceError",
+    "ParquetField",
+    "ParquetLimits",
+    "ParquetReadError",
+    "ParquetSchema",
+    "ParquetWorkerLimits",
     "SourceError",
     "SourceOpener",
     "csv_field_character_limit",
     "iter_csv_batches",
     "iter_json_document_batches",
     "iter_jsonl_batches",
+    "read_parquet_batches",
     "verified_local_file",
 ]

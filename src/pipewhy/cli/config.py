@@ -11,6 +11,7 @@ from pipewhy.adapters.enron.cache import METADATA_LIMIT, SOURCE_LIMIT, _positive
 from pipewhy.adapters.csv import CsvSource
 from pipewhy.adapters.jsonl import JsonlSource
 from pipewhy.adapters.json_document import JsonDocumentSource
+from pipewhy.adapters.parquet import ParquetSource
 from pipewhy.formats import (
     CsvLimits,
     CsvSchema,
@@ -18,6 +19,9 @@ from pipewhy.formats import (
     JsonlSchema,
     JsonDocumentLimits,
     JsonDocumentSchema,
+    ParquetLimits,
+    ParquetSchema,
+    ParquetWorkerLimits,
 )
 
 
@@ -41,7 +45,12 @@ class SourceConfiguration:
 class Configuration:
     store: Path
     sources: Mapping[
-        str, SourceConfiguration | CsvSource | JsonlSource | JsonDocumentSource
+        str,
+        SourceConfiguration
+        | CsvSource
+        | JsonlSource
+        | JsonDocumentSource
+        | ParquetSource,
     ]
 
 
@@ -181,6 +190,34 @@ def load_configuration(path: str | Path) -> Configuration:
                     limits["decimal_exponent"],
                 ),
             )
+        elif type(value) is dict and value.get("kind") == "parquet":
+            source = _table(
+                value,
+                ("kind", "path", "source_id", "schema", "limits", "worker"),
+                "Parquet source",
+            )
+            limit_names = (
+                "source_bytes",
+                "footer_bytes",
+                "thrift_string_bytes",
+                "thrift_container_items",
+                "field_bytes",
+                "field_count",
+                "row_groups",
+                "batch_records",
+                "batch_words",
+                "max_records",
+            )
+            worker_names = ("memory_bytes", "timeout_ms", "frame_bytes", "output_bytes")
+            limits = _table(source["limits"], limit_names, "Parquet limits")
+            worker = _table(source["worker"], worker_names, "Parquet worker limits")
+            sources[name] = ParquetSource(
+                source["source_id"],
+                _path(selected.parent, source["path"]),
+                ParquetSchema.from_descriptor(source["schema"]),
+                ParquetLimits(*(limits[name] for name in limit_names)),
+                ParquetWorkerLimits(*(worker[name] for name in worker_names)),
+            )
         elif type(value) is dict and value.get("kind") == "enron":
             required = {"kind", "path"}
             allowed = required | {"offline", "source_limit", "metadata_limit"}
@@ -197,7 +234,7 @@ def load_configuration(path: str | Path) -> Configuration:
             source = _table(value, ("kind", "path"), "source")
             if source["kind"] != "local-fixture" or type(source["kind"]) is not str:
                 raise ValueError(
-                    "Unsupported configured source kind; expected local-fixture, enron, csv, jsonl or json-document"
+                    "Unsupported configured source kind; expected local-fixture, enron, csv, jsonl, json-document or parquet"
                 )
             sources[name] = SourceConfiguration(
                 source["kind"], _path(selected.parent, source["path"])

@@ -12,7 +12,13 @@ from pipewhy.adapters.enron import EnronAdapter, EnronConfiguration, prepare_sou
 from pipewhy.adapters.csv import CsvAdapter, CsvSource
 from pipewhy.adapters.jsonl import JsonlAdapter, JsonlSource
 from pipewhy.adapters.json_document import JsonDocumentAdapter, JsonDocumentSource
-from pipewhy.formats import CsvReadError, JsonlReadError, JsonDocumentReadError
+from pipewhy.adapters.parquet import ParquetAdapter, ParquetSource
+from pipewhy.formats import (
+    CsvReadError,
+    JsonlReadError,
+    JsonDocumentReadError,
+    ParquetReadError,
+)
 from pipewhy.adapters.enron.reader import (
     EnronReadError,
     RECORD_SCHEMA_ID as ENRON_RECORD_SCHEMA_ID,
@@ -56,13 +62,16 @@ def _plan_read(
         | CsvAdapter
         | JsonlAdapter
         | JsonDocumentAdapter
+        | ParquetAdapter
     ),
     artifact: int,
     source_version: str,
     profile: Profile,
     batch_size: int,
 ) -> _ReadPlan:
-    if isinstance(adapter, (CsvAdapter, JsonlAdapter, JsonDocumentAdapter)):
+    if isinstance(
+        adapter, (CsvAdapter, JsonlAdapter, JsonDocumentAdapter, ParquetAdapter)
+    ):
         return _ReadPlan(
             None,
             adapter.read(
@@ -104,7 +113,13 @@ def _retained_batches(
 
 
 def scan_source(
-    source: SourceConfiguration | CsvSource | JsonlSource | JsonDocumentSource,
+    source: (
+        SourceConfiguration
+        | CsvSource
+        | JsonlSource
+        | JsonDocumentSource
+        | ParquetSource
+    ),
     store: LocalSnapshotStore,
     source_version: str,
     *,
@@ -124,7 +139,9 @@ def scan_source(
     Times use the initial wall clock plus monotonic elapsed time to withstand
     clock changes during a capture.
     """
-    local_format = isinstance(source, (CsvSource, JsonlSource, JsonDocumentSource))
+    local_format = isinstance(
+        source, (CsvSource, JsonlSource, JsonDocumentSource, ParquetSource)
+    )
     if not local_format and source.kind not in ("local-fixture", "enron"):
         raise ValueError("Scan requires a local-fixture or enron source")
     if (
@@ -178,6 +195,8 @@ def scan_source(
         adapter = JsonlAdapter(source)
     elif isinstance(source, JsonDocumentSource):
         adapter = JsonDocumentAdapter(source)
+    elif isinstance(source, ParquetSource):
+        adapter = ParquetAdapter(source)
     elif enron_settings is not None:
         adapter = EnronAdapter(prepare_source(enron_settings))
     else:
@@ -254,6 +273,7 @@ def scan_source(
                             CsvReadError,
                             JsonlReadError,
                             JsonDocumentReadError,
+                            ParquetReadError,
                         ) as error:
                             for name, checkpoint in checkpoints.items():
                                 del records[name][checkpoint:]
@@ -325,6 +345,7 @@ def scan_source(
         json_document_schema=(
             source.schema if isinstance(source, JsonDocumentSource) else None
         ),
+        parquet_schema=source.schema if isinstance(source, ParquetSource) else None,
     )
     return store.publish(metadata, arrays)
 

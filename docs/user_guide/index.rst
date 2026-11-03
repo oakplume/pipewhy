@@ -16,6 +16,7 @@ operation timing, and missing data must remain visible in reports.
    csv
    jsonl
    json-documents
+   parquet
    normalization
    fingerprints
    snapshots

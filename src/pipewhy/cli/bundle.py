@@ -15,12 +15,13 @@ from pipewhy.adapters.enron.source import (
 )
 
 from pipewhy.cli.capture import CAPTURE_FORMAT, CAPTURE_VERSION, LOCAL_RECORD_SCHEMA_ID
-from pipewhy.formats import CsvSchema, JsonlSchema, JsonDocumentSchema
+from pipewhy.formats import CsvSchema, JsonlSchema, JsonDocumentSchema, ParquetSchema
 from pipewhy.model.identities import require_sha256
 from pipewhy.snapshots.capture import (
     CSV_CAPTURE_FORMAT,
     JSONL_CAPTURE_FORMAT,
     JSON_DOCUMENT_CAPTURE_FORMAT,
+    PARQUET_CAPTURE_FORMAT,
 )
 from pipewhy.compare import ArtifactObservations, ComparisonContext
 from pipewhy.compare.observations import ROW_COLUMNS
@@ -41,6 +42,28 @@ from pipewhy.query import ArtifactCatalog
 from pipewhy.query.paging import content_identity
 from pipewhy.snapshots.manifest import _fields, canonical_json, decode_json
 from pipewhy.snapshots.store import Snapshot
+
+_FORMAT_CAPTURES = {
+    CSV_CAPTURE_FORMAT: ("CSV", "csv_schema", CsvSchema, "pipewhy.csv.v1:"),
+    JSONL_CAPTURE_FORMAT: (
+        "JSON Lines",
+        "jsonl_schema",
+        JsonlSchema,
+        "pipewhy.jsonl.v1:",
+    ),
+    JSON_DOCUMENT_CAPTURE_FORMAT: (
+        "JSON document",
+        "json_document_schema",
+        JsonDocumentSchema,
+        "pipewhy.json-document.v1:",
+    ),
+    PARQUET_CAPTURE_FORMAT: (
+        "Parquet",
+        "parquet_schema",
+        ParquetSchema,
+        "pipewhy.parquet.v1:",
+    ),
+}
 
 
 @dataclass(frozen=True)
@@ -187,14 +210,11 @@ def load_capture(snapshot: Snapshot) -> CapturedBundle:
         raise ValueError("Unsupported local capture array inventory")
     control = _json_array(arrays["capture_metadata"], "metadata")
     enron = type(control) is dict and control.get("format") == ENRON_CAPTURE_FORMAT
-    csv_capture = type(control) is dict and control.get("format") == CSV_CAPTURE_FORMAT
-    jsonl_capture = (
-        type(control) is dict and control.get("format") == JSONL_CAPTURE_FORMAT
+    format_name = control.get("format") if type(control) is dict else None
+    format_info = (
+        _FORMAT_CAPTURES.get(format_name) if type(format_name) is str else None
     )
-    json_document_capture = (
-        type(control) is dict and control.get("format") == JSON_DOCUMENT_CAPTURE_FORMAT
-    )
-    format_capture = csv_capture or jsonl_capture or json_document_capture
+    format_capture = format_info is not None
     _fields(
         control,
         {
@@ -206,13 +226,7 @@ def load_capture(snapshot: Snapshot) -> CapturedBundle:
             "lineage_coverage",
         }
         | ({"lineage_failures", "source_manifest"} if enron else set())
-        | ({"lineage_failures", "csv_schema"} if csv_capture else set())
-        | ({"lineage_failures", "jsonl_schema"} if jsonl_capture else set())
-        | (
-            {"lineage_failures", "json_document_schema"}
-            if json_document_capture
-            else set()
-        ),
+        | ({"lineage_failures", format_info[1]} if format_info else set()),
         "capture metadata",
     )
     if (
@@ -220,19 +234,7 @@ def load_capture(snapshot: Snapshot) -> CapturedBundle:
         != (
             ENRON_CAPTURE_FORMAT
             if enron
-            else (
-                CSV_CAPTURE_FORMAT
-                if csv_capture
-                else (
-                    JSONL_CAPTURE_FORMAT
-                    if jsonl_capture
-                    else (
-                        JSON_DOCUMENT_CAPTURE_FORMAT
-                        if json_document_capture
-                        else CAPTURE_FORMAT
-                    )
-                )
-            )
+            else format_name if format_info else CAPTURE_FORMAT
         )
         or type(control["version"]) is not int
         or control["version"] != CAPTURE_VERSION
@@ -243,29 +245,14 @@ def load_capture(snapshot: Snapshot) -> CapturedBundle:
     ):
         raise ValueError("Unsupported local capture format or policy")
     lineage_failures = ()
-    if format_capture:
-        label = (
-            "CSV" if csv_capture else "JSON Lines" if jsonl_capture else "JSON document"
-        )
+    if format_info:
+        label, schema_key, schema_type, namespace_prefix = format_info
         if control["lineage_failures"] != [LINEAGE_FAILURE]:
             raise ValueError(
                 label + " capture requires explicit unknown-lineage evidence"
             )
         lineage_failures = (LINEAGE_FAILURE,)
-        schema = (
-            CsvSchema.from_descriptor(control["csv_schema"])
-            if csv_capture
-            else (
-                JsonlSchema.from_descriptor(control["jsonl_schema"])
-                if jsonl_capture
-                else JsonDocumentSchema.from_descriptor(control["json_document_schema"])
-            )
-        )
-        namespace_prefix = (
-            "pipewhy.csv.v1:"
-            if csv_capture
-            else "pipewhy.jsonl.v1:" if jsonl_capture else "pipewhy.json-document.v1:"
-        )
+        schema = schema_type.from_descriptor(control[schema_key])
         require_sha256(metadata.source_version, label + " capture source version")
         if (
             not metadata.source_namespace.startswith(namespace_prefix)
