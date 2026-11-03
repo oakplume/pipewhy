@@ -22,6 +22,8 @@ elif sys.argv[6] == "orc":
     from pipewhy.formats._orc_worker import execute_staged_worker
 elif sys.argv[6] == "xml":
     from pipewhy.formats._xml_worker import execute_staged_worker
+elif sys.argv[6] == "dask":
+    from pipewhy.formats._dask_worker import execute_staged_worker
 else:
     raise ValueError("Unsupported worker kind")
 sys.exit(execute_staged_worker(Path(sys.argv[5])))
@@ -53,7 +55,7 @@ def run_linux_worker(
         or not 1 <= timeout_ms < 2**32 - 1
         or type(environment) is not dict
         or type(worker_kind) is not str
-        or worker_kind not in ("parquet", "avro", "orc", "xml")
+        or worker_kind not in ("parquet", "avro", "orc", "xml", "dask")
         or any(
             type(key) is not str or type(value) is not str
             for key, value in environment.items()

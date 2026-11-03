@@ -20,6 +20,10 @@ operation timing, and missing data must remain visible in reports.
    parquet
    avro
    orc
+   pandas
+   numpy
+   polars
+   dask
    xml
    normalization
    fingerprints

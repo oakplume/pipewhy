@@ -13,6 +13,10 @@ from pipewhy.formats.jsonl_schema import JsonlSchema
 from pipewhy.formats.json_schema import JsonDocumentSchema
 from pipewhy.formats.parquet_schema import ParquetSchema
 from pipewhy.formats.orc_schema import OrcSchema
+from pipewhy.formats.pandas_schema import PandasSchema, PandasSeriesSchema
+from pipewhy.formats.dask_schema import DaskSchema, DaskArraySchema
+from pipewhy.formats.polars_schema import PolarsSchema
+from pipewhy.formats.numpy_schema import NumpySchema, NumpyStructuredSchema
 from pipewhy.formats.xml_schema import XmlSchema
 from pipewhy.formats.avro_schema import AvroSchema
 from pipewhy.snapshots.manifest import canonical_json, decode_json
@@ -24,6 +28,13 @@ TSV_CAPTURE_FORMAT = "pipewhy.tsv-capture"
 JSONL_CAPTURE_FORMAT = "pipewhy.jsonl-capture"
 JSON_DOCUMENT_CAPTURE_FORMAT = "pipewhy.json-document-capture"
 PARQUET_CAPTURE_FORMAT = "pipewhy.parquet-capture"
+NUMPY_STRUCTURED_CAPTURE_FORMAT = "pipewhy.numpy-structured-capture"
+NUMPY_CAPTURE_FORMAT = "pipewhy.numpy-capture"
+POLARS_CAPTURE_FORMAT = "pipewhy.polars-capture"
+PANDAS_SERIES_CAPTURE_FORMAT = "pipewhy.pandas-series-capture"
+DASK_ARRAY_CAPTURE_FORMAT = "pipewhy.dask-array-capture"
+DASK_CAPTURE_FORMAT = "pipewhy.dask-capture"
+PANDAS_CAPTURE_FORMAT = "pipewhy.pandas-capture"
 ORC_CAPTURE_FORMAT = "pipewhy.orc-capture"
 XML_CAPTURE_FORMAT = "pipewhy.xml-capture"
 AVRO_CAPTURE_FORMAT = "pipewhy.avro-capture"
@@ -45,6 +56,13 @@ def capture_arrays(
     json_document_schema: JsonDocumentSchema | None = None,
     parquet_schema: ParquetSchema | None = None,
     orc_schema: OrcSchema | None = None,
+    pandas_schema: PandasSchema | None = None,
+    dask_schema: DaskSchema | None = None,
+    dask_array_schema: DaskArraySchema | None = None,
+    pandas_series_schema: PandasSeriesSchema | None = None,
+    polars_schema: PolarsSchema | None = None,
+    numpy_schema: NumpySchema | None = None,
+    numpy_structured_schema: NumpyStructuredSchema | None = None,
     xml_schema: XmlSchema | None = None,
     avro_schema: AvroSchema | None = None,
 ) -> dict[str, Buffer]:
@@ -59,6 +77,13 @@ def capture_arrays(
                 json_document_schema,
                 parquet_schema,
                 orc_schema,
+                pandas_schema,
+                dask_schema,
+                dask_array_schema,
+                pandas_series_schema,
+                polars_schema,
+                numpy_schema,
+                numpy_structured_schema,
                 xml_schema,
                 avro_schema,
             )
@@ -86,6 +111,27 @@ def capture_arrays(
     elif parquet_schema is not None:
         capture_format = PARQUET_CAPTURE_FORMAT
         source_details = {"parquet_schema": parquet_schema.descriptor}
+    elif numpy_structured_schema is not None:
+        capture_format = NUMPY_STRUCTURED_CAPTURE_FORMAT
+        source_details = {"numpy_structured_schema": numpy_structured_schema.descriptor}
+    elif numpy_schema is not None:
+        capture_format = NUMPY_CAPTURE_FORMAT
+        source_details = {"numpy_schema": numpy_schema.descriptor}
+    elif polars_schema is not None:
+        capture_format = POLARS_CAPTURE_FORMAT
+        source_details = {"polars_schema": polars_schema.descriptor}
+    elif pandas_series_schema is not None:
+        capture_format = PANDAS_SERIES_CAPTURE_FORMAT
+        source_details = {"pandas_series_schema": pandas_series_schema.descriptor}
+    elif dask_array_schema is not None:
+        capture_format = DASK_ARRAY_CAPTURE_FORMAT
+        source_details = {"dask_array_schema": dask_array_schema.descriptor}
+    elif dask_schema is not None:
+        capture_format = DASK_CAPTURE_FORMAT
+        source_details = {"dask_schema": dask_schema.descriptor}
+    elif pandas_schema is not None:
+        capture_format = PANDAS_CAPTURE_FORMAT
+        source_details = {"pandas_schema": pandas_schema.descriptor}
     elif orc_schema is not None:
         capture_format = ORC_CAPTURE_FORMAT
         source_details = {"orc_schema": orc_schema.descriptor}

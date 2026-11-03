@@ -23,6 +23,13 @@ from pipewhy.formats import (
     JsonDocumentSchema,
     ParquetSchema,
     OrcSchema,
+    PandasSchema,
+    DaskSchema,
+    DaskArraySchema,
+    PandasSeriesSchema,
+    NumpySchema,
+    NumpyStructuredSchema,
+    PolarsSchema,
     XmlSchema,
 )
 from pipewhy.model.identities import require_sha256
@@ -33,6 +40,13 @@ from pipewhy.snapshots.capture import (
     JSON_DOCUMENT_CAPTURE_FORMAT,
     PARQUET_CAPTURE_FORMAT,
     ORC_CAPTURE_FORMAT,
+    PANDAS_CAPTURE_FORMAT,
+    DASK_CAPTURE_FORMAT,
+    DASK_ARRAY_CAPTURE_FORMAT,
+    PANDAS_SERIES_CAPTURE_FORMAT,
+    NUMPY_CAPTURE_FORMAT,
+    NUMPY_STRUCTURED_CAPTURE_FORMAT,
+    POLARS_CAPTURE_FORMAT,
     XML_CAPTURE_FORMAT,
     AVRO_CAPTURE_FORMAT,
 )
@@ -57,6 +71,38 @@ from pipewhy.snapshots.manifest import _fields, canonical_json, decode_json
 from pipewhy.snapshots.store import Snapshot
 
 _FORMAT_CAPTURES = {
+    DASK_ARRAY_CAPTURE_FORMAT: (
+        "Dask Array",
+        "dask_array_schema",
+        DaskArraySchema,
+        "pipewhy.dask-array.v1:",
+    ),
+    DASK_CAPTURE_FORMAT: ("Dask", "dask_schema", DaskSchema, "pipewhy.dask.v1:"),
+    NUMPY_STRUCTURED_CAPTURE_FORMAT: (
+        "NumPy structured",
+        "numpy_structured_schema",
+        NumpyStructuredSchema,
+        "pipewhy.numpy-structured.v1:",
+    ),
+    PANDAS_SERIES_CAPTURE_FORMAT: (
+        "pandas Series",
+        "pandas_series_schema",
+        PandasSeriesSchema,
+        "pipewhy.pandas-series.v1:",
+    ),
+    POLARS_CAPTURE_FORMAT: (
+        "Polars",
+        "polars_schema",
+        PolarsSchema,
+        "pipewhy.polars.v1:",
+    ),
+    NUMPY_CAPTURE_FORMAT: ("NumPy", "numpy_schema", NumpySchema, "pipewhy.numpy.v1:"),
+    PANDAS_CAPTURE_FORMAT: (
+        "pandas",
+        "pandas_schema",
+        PandasSchema,
+        "pipewhy.pandas.v1:",
+    ),
     XML_CAPTURE_FORMAT: ("XML", "xml_schema", XmlSchema, "pipewhy.xml.v1:"),
     ORC_CAPTURE_FORMAT: ("ORC", "orc_schema", OrcSchema, "pipewhy.orc.v1:"),
     AVRO_CAPTURE_FORMAT: ("Avro", "avro_schema", AvroSchema, "pipewhy.avro.v1:"),
@@ -276,7 +322,23 @@ def load_capture(snapshot: Snapshot) -> CapturedBundle:
             or not valid_source_id(
                 metadata.source_namespace.removeprefix(namespace_prefix)
             )
-            or metadata.source_consistency != "verified-local-sha256"
+            or metadata.source_consistency
+            != (
+                "verified-local-compute-sha256"
+                if format_name in (DASK_CAPTURE_FORMAT, DASK_ARRAY_CAPTURE_FORMAT)
+                else (
+                    "verified-memory-sha256"
+                    if format_name
+                    in (
+                        PANDAS_CAPTURE_FORMAT,
+                        PANDAS_SERIES_CAPTURE_FORMAT,
+                        NUMPY_CAPTURE_FORMAT,
+                        NUMPY_STRUCTURED_CAPTURE_FORMAT,
+                        POLARS_CAPTURE_FORMAT,
+                    )
+                    else "verified-local-sha256"
+                )
+            )
             or metadata.scope not in ("0", "1")
             or schema.identity != metadata.context.schema_id
             or (

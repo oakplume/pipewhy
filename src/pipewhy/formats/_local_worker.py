@@ -27,6 +27,8 @@ elif sys.argv[3] == "orc":
     from pipewhy.formats._orc_worker import execute_staged_worker
 elif sys.argv[3] == "xml":
     from pipewhy.formats._xml_worker import execute_staged_worker
+elif sys.argv[3] == "dask":
+    from pipewhy.formats._dask_worker import execute_staged_worker
 else:
     raise ValueError("Unsupported worker kind")
 sys.exit(execute_staged_worker(Path(sys.argv[2])))
@@ -81,7 +83,7 @@ def worker_failure(directory: Path, allowed: frozenset[str]) -> str | None:
 
 
 def launch_worker(directory: Path, limits: LocalWorkerLimits, *, kind: str) -> None:
-    if kind not in ("parquet", "avro", "orc", "xml"):
+    if kind not in ("parquet", "avro", "orc", "xml", "dask"):
         raise ValueError("Unsupported worker kind")
     package_root = Path(__file__).resolve().parents[2]
     environment = worker_environment()

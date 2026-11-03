@@ -15,6 +15,25 @@ from pipewhy.adapters.jsonl import JsonlAdapter, JsonlSource
 from pipewhy.adapters.json_document import JsonDocumentAdapter, JsonDocumentSource
 from pipewhy.adapters.parquet import ParquetAdapter, ParquetSource
 from pipewhy.adapters.orc import OrcAdapter, OrcSource
+from pipewhy.adapters.dask import (
+    DaskAdapter,
+    DaskSource,
+    DaskArrayAdapter,
+    DaskArraySource,
+)
+from pipewhy.adapters.pandas import (
+    PandasAdapter,
+    PandasSource,
+    PandasSeriesAdapter,
+    PandasSeriesSource,
+)
+from pipewhy.adapters.polars import PolarsAdapter, PolarsSource
+from pipewhy.adapters.numpy import (
+    NumpyAdapter,
+    NumpySource,
+    NumpyStructuredAdapter,
+    NumpyStructuredSource,
+)
 from pipewhy.adapters.xml import XmlAdapter, XmlSource
 from pipewhy.adapters.avro import AvroAdapter, AvroSource
 from pipewhy.formats import (
@@ -24,6 +43,10 @@ from pipewhy.formats import (
     JsonDocumentReadError,
     ParquetReadError,
     OrcReadError,
+    PandasReadError,
+    DaskReadError,
+    PolarsReadError,
+    NumpyReadError,
     XmlReadError,
     AvroReadError,
 )
@@ -72,6 +95,13 @@ def _plan_read(
         | JsonlAdapter
         | JsonDocumentAdapter
         | ParquetAdapter
+        | NumpyStructuredAdapter
+        | NumpyAdapter
+        | PolarsAdapter
+        | PandasSeriesAdapter
+        | DaskArrayAdapter
+        | DaskAdapter
+        | PandasAdapter
         | OrcAdapter
         | XmlAdapter
         | AvroAdapter
@@ -90,6 +120,13 @@ def _plan_read(
             JsonDocumentAdapter,
             ParquetAdapter,
             OrcAdapter,
+            PandasAdapter,
+            DaskAdapter,
+            DaskArrayAdapter,
+            PandasSeriesAdapter,
+            PolarsAdapter,
+            NumpyAdapter,
+            NumpyStructuredAdapter,
             XmlAdapter,
             AvroAdapter,
         ),
@@ -142,6 +179,13 @@ def scan_source(
         | JsonlSource
         | JsonDocumentSource
         | ParquetSource
+        | NumpyStructuredSource
+        | NumpySource
+        | PolarsSource
+        | PandasSeriesSource
+        | DaskArraySource
+        | DaskSource
+        | PandasSource
         | OrcSource
         | XmlSource
         | AvroSource
@@ -174,6 +218,13 @@ def scan_source(
             JsonDocumentSource,
             ParquetSource,
             OrcSource,
+            PandasSource,
+            DaskSource,
+            DaskArraySource,
+            PandasSeriesSource,
+            PolarsSource,
+            NumpySource,
+            NumpyStructuredSource,
             XmlSource,
             AvroSource,
         ),
@@ -235,6 +286,20 @@ def scan_source(
         adapter = JsonDocumentAdapter(source)
     elif isinstance(source, ParquetSource):
         adapter = ParquetAdapter(source)
+    elif isinstance(source, NumpyStructuredSource):
+        adapter = NumpyStructuredAdapter(source)
+    elif isinstance(source, NumpySource):
+        adapter = NumpyAdapter(source)
+    elif isinstance(source, PolarsSource):
+        adapter = PolarsAdapter(source)
+    elif isinstance(source, PandasSeriesSource):
+        adapter = PandasSeriesAdapter(source)
+    elif isinstance(source, DaskArraySource):
+        adapter = DaskArrayAdapter(source)
+    elif isinstance(source, DaskSource):
+        adapter = DaskAdapter(source)
+    elif isinstance(source, PandasSource):
+        adapter = PandasAdapter(source)
     elif isinstance(source, OrcSource):
         adapter = OrcAdapter(source)
     elif isinstance(source, XmlSource):
@@ -320,6 +385,10 @@ def scan_source(
                             JsonDocumentReadError,
                             ParquetReadError,
                             OrcReadError,
+                            PandasReadError,
+                            DaskReadError,
+                            PolarsReadError,
+                            NumpyReadError,
                             XmlReadError,
                             AvroReadError,
                         ) as error:
@@ -396,6 +465,19 @@ def scan_source(
         ),
         parquet_schema=source.schema if isinstance(source, ParquetSource) else None,
         orc_schema=source.schema if isinstance(source, OrcSource) else None,
+        pandas_schema=source.schema if isinstance(source, PandasSource) else None,
+        dask_schema=source.schema if isinstance(source, DaskSource) else None,
+        dask_array_schema=(
+            source.schema if isinstance(source, DaskArraySource) else None
+        ),
+        pandas_series_schema=(
+            source.schema if isinstance(source, PandasSeriesSource) else None
+        ),
+        polars_schema=source.schema if isinstance(source, PolarsSource) else None,
+        numpy_schema=source.schema if isinstance(source, NumpySource) else None,
+        numpy_structured_schema=(
+            source.schema if isinstance(source, NumpyStructuredSource) else None
+        ),
         xml_schema=source.schema if isinstance(source, XmlSource) else None,
         avro_schema=source.schema if isinstance(source, AvroSource) else None,
     )

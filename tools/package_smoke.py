@@ -345,6 +345,176 @@ def check_orc() -> None:
         )
 
 
+def check_pandas() -> None:
+    import pandas as pd
+    from pipewhy.formats import (
+        PandasField,
+        PandasLimits,
+        PandasSchema,
+        pandas_source_version,
+        read_pandas_batches,
+    )
+
+    frame = pd.DataFrame(
+        {
+            "id": pd.array([-1, 2], dtype="Int64"),
+            "label": pd.array(
+                ["café", pd.NA], dtype=pd.StringDtype(storage="python", na_value=pd.NA)
+            ),
+        }
+    )
+    schema = PandasSchema(
+        (PandasField(1, "id", "Int64"), PandasField(2, "label", "string-python", True))
+    )
+    limits = PandasLimits(10, 4, 1000, 10000, 10, 1000)
+    version = pandas_source_version(frame, schema=schema, limits=limits)
+    _check_format_records(
+        read_pandas_batches(frame, sha256_hex=version, schema=schema, limits=limits)
+    )
+
+
+def check_numpy() -> None:
+    import numpy as np
+    from pipewhy.formats import (
+        NumpyLimits,
+        NumpySchema,
+        numpy_source_version,
+        read_numpy_batches,
+    )
+
+    source = np.array([[-1, 1], [2, 2]], dtype=">i8")
+    schema = NumpySchema((1, 2), "big", 2)
+    limits = NumpyLimits(10, 4, 10000, 10, 1000)
+    version = numpy_source_version(source, schema=schema, limits=limits)
+    from pipewhy.normalize.batches import batch_views
+    from pipewhy.normalize.records import encode_record
+
+    batches = read_numpy_batches(
+        source, sha256_hex=version, schema=schema, limits=limits
+    )
+    rows = []
+    for batch in batches:
+        words, offsets, lengths = batch_views(batch.words, batch.offsets, batch.lengths)
+        rows.extend(
+            tuple(words[o : o + n]) for o, n in zip(offsets, lengths, strict=True)
+        )
+    expected = [
+        tuple(encode_record([(1, -1), (2, 1)]).words),
+        tuple(encode_record([(1, 2), (2, 2)]).words),
+    ]
+    if rows != expected:
+        raise ValueError("NumPy package smoke C2 reference records disagree")
+
+
+def check_polars() -> None:
+    import polars as pl
+    from pipewhy.formats import (
+        PolarsField,
+        PolarsLimits,
+        PolarsSchema,
+        polars_source_version,
+        read_polars_batches,
+    )
+
+    frame = pl.DataFrame(
+        {
+            "id": pl.Series([-1, 2], dtype=pl.Int64),
+            "label": pl.Series(["café", None], dtype=pl.String),
+        }
+    )
+    schema = PolarsSchema(
+        (PolarsField(1, "id", "int64"), PolarsField(2, "label", "string", True))
+    )
+    limits = PolarsLimits(10, 4, 1000, 10000, 10, 1000)
+    version = polars_source_version(frame, schema=schema, limits=limits)
+    _check_format_records(
+        read_polars_batches(frame, sha256_hex=version, schema=schema, limits=limits)
+    )
+
+
+def check_dask() -> None:
+    import dask
+    import dask.dataframe as dd
+    import dask.array as da
+    import numpy as np
+    import pandas as pd
+    from pipewhy.formats import (
+        DaskArrayLimits,
+        DaskArraySchema,
+        DaskLimits,
+        DaskSchema,
+        DaskWorkerLimits,
+        NumpyLimits,
+        NumpySchema,
+        PandasField,
+        PandasLimits,
+        PandasSchema,
+        dask_source_version,
+        dask_array_source_version,
+        read_dask_array_batches,
+        read_dask_batches,
+    )
+
+    data = pd.DataFrame(
+        {
+            "id": pd.array([-1, 2], dtype="Int64"),
+            "label": pd.array(
+                ["café", pd.NA], dtype=pd.StringDtype(storage="python", na_value=pd.NA)
+            ),
+        }
+    )
+    with dask.config.set({"dataframe.convert-string": False}):
+        frame = dd.from_pandas(data, npartitions=1, sort=False)
+    schema = DaskSchema(
+        PandasSchema(
+            (
+                PandasField(1, "id", "Int64"),
+                PandasField(2, "label", "string-python", True),
+            )
+        )
+    )
+    limits = DaskLimits(PandasLimits(10, 4, 1000, 10000, 10, 1000), 1000000, 2)
+    workers = DaskWorkerLimits(2147483648, 90000, 4000, 10000)
+    version = dask_source_version(
+        frame, schema=schema, limits=limits, worker_limits=workers
+    )
+    _check_format_records(
+        read_dask_batches(
+            frame,
+            sha256_hex=version,
+            schema=schema,
+            limits=limits,
+            worker_limits=workers,
+        )
+    )
+
+    from pipewhy.normalize.batches import batch_views
+    from pipewhy.normalize.records import encode_record
+
+    array = da.from_array(np.array([-1, 2], dtype="<i8"), chunks=2)
+    array_schema = DaskArraySchema(NumpySchema((0,), "little", 1))
+    array_limits = DaskArrayLimits(NumpyLimits(10, 2, 10000, 10, 1000), 1000000, 2)
+    array_version = dask_array_source_version(
+        array, schema=array_schema, limits=array_limits, worker_limits=workers
+    )
+    array_batches = read_dask_array_batches(
+        array,
+        sha256_hex=array_version,
+        schema=array_schema,
+        limits=array_limits,
+        worker_limits=workers,
+    )
+    actual = []
+    for batch in array_batches:
+        words, offsets, lengths = batch_views(batch.words, batch.offsets, batch.lengths)
+        actual.extend(
+            tuple(words[o : o + n]) for o, n in zip(offsets, lengths, strict=True)
+        )
+    expected = [tuple(encode_record([(0, value)]).words) for value in (-1, 2)]
+    if actual != expected:
+        raise ValueError("Dask Array package smoke C2 reference records disagree")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("version")
@@ -356,6 +526,10 @@ def main() -> int:
     parser.add_argument("--avro", action="store_true")
     parser.add_argument("--parquet", action="store_true")
     parser.add_argument("--orc", action="store_true")
+    parser.add_argument("--pandas", action="store_true")
+    parser.add_argument("--numpy", action="store_true")
+    parser.add_argument("--polars", action="store_true")
+    parser.add_argument("--dask", action="store_true")
     arguments = parser.parse_args()
     check_installation(arguments.version, arguments.environment, arguments.source)
     if arguments.cpu:
@@ -371,6 +545,14 @@ def main() -> int:
         check_parquet()
     if arguments.orc:
         check_orc()
+    if arguments.pandas:
+        check_pandas()
+    if arguments.numpy:
+        check_numpy()
+    if arguments.polars:
+        check_polars()
+    if arguments.dask:
+        check_dask()
     return 0
 
 

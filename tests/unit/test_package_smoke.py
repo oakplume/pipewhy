@@ -181,12 +181,16 @@ def test_native_cpu_smoke_rejects_broken_aggregation_or_streaming(
         package_smoke.check_cpu()
 
 
-@pytest.mark.parametrize("kind", ["avro", "parquet", "orc"])
+@pytest.mark.parametrize(
+    "kind", ["avro", "parquet", "orc", "pandas", "numpy", "polars"]
+)
 def test_format_package_smoke_checks_real_records(kind):
     getattr(package_smoke, "check_" + kind)()
 
 
-@pytest.mark.parametrize("kind", ["avro", "parquet", "orc"])
+@pytest.mark.parametrize(
+    "kind", ["avro", "parquet", "orc", "pandas", "numpy", "polars"]
+)
 def test_format_package_smoke_rejects_empty_results(monkeypatch, kind):
     import pipewhy.formats as formats
 
@@ -203,6 +207,9 @@ def test_format_flags_dispatch_to_requested_checks(monkeypatch):
     monkeypatch.setattr(package_smoke, "check_avro", lambda: calls.append("avro"))
     monkeypatch.setattr(package_smoke, "check_parquet", lambda: calls.append("parquet"))
     monkeypatch.setattr(package_smoke, "check_orc", lambda: calls.append("orc"))
+    monkeypatch.setattr(package_smoke, "check_pandas", lambda: calls.append("pandas"))
+    monkeypatch.setattr(package_smoke, "check_numpy", lambda: calls.append("numpy"))
+    monkeypatch.setattr(package_smoke, "check_polars", lambda: calls.append("polars"))
     monkeypatch.setattr(
         "sys.argv",
         [
@@ -213,9 +220,30 @@ def test_format_flags_dispatch_to_requested_checks(monkeypatch):
             "--avro",
             "--parquet",
             "--orc",
+            "--pandas",
+            "--numpy",
+            "--polars",
         ],
     )
-    assert package_smoke.main() == 0 and calls == ["avro", "parquet", "orc"]
+    assert package_smoke.main() == 0 and calls == [
+        "avro",
+        "parquet",
+        "orc",
+        "pandas",
+        "numpy",
+        "polars",
+    ]
+
+
+def test_dask_package_smoke_and_dispatch(monkeypatch):
+    package_smoke.check_dask()
+    calls = []
+    monkeypatch.setattr(package_smoke, "check_installation", lambda *args: None)
+    monkeypatch.setattr(package_smoke, "check_dask", lambda: calls.append("dask"))
+    monkeypatch.setattr(
+        "sys.argv", ["package_smoke.py", "0.1", str(ROOT), str(SOURCE), "--dask"]
+    )
+    assert package_smoke.main() == 0 and calls == ["dask"]
 
 
 def test_enron_flag_dispatches_to_its_check(monkeypatch):
