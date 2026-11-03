@@ -1,0 +1,53 @@
+PipeWhy JSON document reader contract, proposal for FMT-03.01 / #372
+
+Scope and framing
+-----------------
+The initial reader accepts exactly one UTF-8 JSON document with explicit framing:
+either one flat object as one record, or an array of flat objects as ordered
+records. A caller must select object or array framing; neither the filename nor
+the contents silently select it. An empty array is a successful zero-record
+dataset. An empty file, byte-order mark, extra document, malformed JSON, root
+scalar, wrong framing, nested object or nested array is rejected. The first
+release does not claim support for arbitrary nested JSON documents.
+
+Unlike JSON Lines, a document can span multiple lines. The implementation may
+read the entire document only under an explicit maximum document byte limit,
+which also bounds allocation. It must perform a string-aware structural precheck
+before invoking a recursive decoder so unsupported deeply nested input fails
+without unbounded recursion. Whitespace, escape spelling and object key order
+are JSON syntax, not preserved source-byte representation.
+
+Schema and interpretation
+-------------------------
+Use an explicit versioned JSON-document schema with unique stable field IDs,
+names, declared scalar types, required/optional and nullable policies. Include
+framing and every interpretation-changing option in its canonical identity. A
+missing optional field is omitted from a normalized record; an explicit null is
+distinct and is accepted only for nullable fields. Reject duplicate or unknown
+keys and invalid Unicode scalar values. No default values or type inference.
+
+The initial scalar subset is text, boolean, signed 64-bit integer, unsigned
+64-bit integer and finite decimal. Booleans are not integers; integer fields
+accept only integer tokens in range. Decimal fields decode JSON number tokens
+directly to exact decimal values without a binary float conversion. Bound numeric
+token length and decimal exponent before conversion; reject non-finite constants
+and unsupported types. Strict typed representation is the default; logical
+normalization is opt-in through the existing profile. Array element order is
+preserved for ordered fingerprints; multiset comparison uses the existing engine.
+
+Source and acceptance
+---------------------
+Require a caller-supplied lowercase SHA-256 of the exact source bytes and a
+verified source boundary. Limit total source/document bytes, record count, field
+count, decoded field-name and text bytes, numeric token size, decimal exponent,
+batch records and batch words. The reader owns neither source provenance nor
+upstream lineage. Format batches are provisional until parsing is complete and
+the source owner completes verification; failures or cancellation cannot publish
+a complete snapshot or retain provisional values. Source failures and malformed
+or oversized inputs must produce explicit sanitized categories. Remote storage,
+compression and arbitrary nested values require separate capabilities and tests.
+
+References
+----------
+https://www.rfc-editor.org/rfc/rfc8259
+https://docs.python.org/3/library/json.html

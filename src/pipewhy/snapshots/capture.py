@@ -8,11 +8,15 @@ from pipewhy.adapters.enron import SourceManifest
 from pipewhy.adapters.enron.source import CAPTURE_FORMAT as ENRON_CAPTURE_FORMAT
 from pipewhy.normalize.profiles import Profile
 from pipewhy.formats.csv_schema import CsvSchema
+from pipewhy.formats.jsonl_schema import JsonlSchema
+from pipewhy.formats.json_schema import JsonDocumentSchema
 from pipewhy.snapshots.manifest import canonical_json, decode_json
 
 CAPTURE_FORMAT = "pipewhy.local-capture"
 CAPTURE_VERSION = 1
 CSV_CAPTURE_FORMAT = "pipewhy.csv-capture"
+JSONL_CAPTURE_FORMAT = "pipewhy.jsonl-capture"
+JSON_DOCUMENT_CAPTURE_FORMAT = "pipewhy.json-document-capture"
 
 
 def capture_arrays(
@@ -26,9 +30,38 @@ def capture_arrays(
     profile: Profile,
     source_manifest: SourceManifest | None = None,
     csv_schema: CsvSchema | None = None,
+    jsonl_schema: JsonlSchema | None = None,
+    json_document_schema: JsonDocumentSchema | None = None,
 ) -> dict[str, Buffer]:
-    if source_manifest is not None and csv_schema is not None:
+    if (
+        sum(
+            value is not None
+            for value in (
+                source_manifest,
+                csv_schema,
+                jsonl_schema,
+                json_document_schema,
+            )
+        )
+        > 1
+    ):
         raise ValueError("Capture cannot have multiple source descriptors")
+    capture_format = CAPTURE_FORMAT
+    source_details: dict[str, object] = {}
+    if source_manifest is not None:
+        capture_format = ENRON_CAPTURE_FORMAT
+        source_details = {"source_manifest": decode_json(source_manifest.to_bytes())}
+    elif csv_schema is not None:
+        capture_format = CSV_CAPTURE_FORMAT
+        source_details = {"csv_schema": csv_schema.descriptor}
+    elif jsonl_schema is not None:
+        capture_format = JSONL_CAPTURE_FORMAT
+        source_details = {"jsonl_schema": jsonl_schema.descriptor}
+    elif json_document_schema is not None:
+        capture_format = JSON_DOCUMENT_CAPTURE_FORMAT
+        source_details = {"json_document_schema": json_document_schema.descriptor}
+    if source_details:
+        source_details["lineage_failures"] = list(lineage.failures)
     arrays = {"c1_" + name: values for name, values in artifacts.items()}
     arrays.update({"c6_" + name: values for name, values in observations.items()})
     arrays.update({"record_" + name: values for name, values in records.items()})
@@ -43,32 +76,13 @@ def capture_arrays(
     arrays["discovery_complete"] = array("B", [int(discovery.coverage == "COMPLETE")])
     arrays["capture_metadata"] = canonical_json(
         {
-            "format": (
-                ENRON_CAPTURE_FORMAT
-                if source_manifest is not None
-                else CSV_CAPTURE_FORMAT if csv_schema is not None else CAPTURE_FORMAT
-            ),
+            "format": capture_format,
             "version": CAPTURE_VERSION,
             "backend": backend,
             "normalization_descriptor": profile.descriptor.decode("ascii"),
             "observation_resolution": "dataset",
             "lineage_coverage": lineage.coverage,
-            **(
-                {
-                    "lineage_failures": list(lineage.failures),
-                    "source_manifest": decode_json(source_manifest.to_bytes()),
-                }
-                if source_manifest is not None
-                else {}
-            ),
-            **(
-                {
-                    "lineage_failures": list(lineage.failures),
-                    "csv_schema": csv_schema.descriptor,
-                }
-                if csv_schema is not None
-                else {}
-            ),
+            **source_details,
         }
     )
     arrays["declarations"] = canonical_json(

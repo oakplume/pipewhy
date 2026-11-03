@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from hashlib import sha256
 from pipewhy.adapters.local.source import _word
 from pipewhy.adapters.enron import SourceManifest
-from pipewhy.adapters.csv.source import valid_source_id
+from pipewhy.adapters.single_dataset import valid_source_id
 from pipewhy.adapters.enron.reader import RECORD_SCHEMA_ID as ENRON_RECORD_SCHEMA_ID
 from pipewhy.adapters.enron.source import (
     CAPTURE_FORMAT as ENRON_CAPTURE_FORMAT,
@@ -15,9 +15,13 @@ from pipewhy.adapters.enron.source import (
 )
 
 from pipewhy.cli.capture import CAPTURE_FORMAT, CAPTURE_VERSION, LOCAL_RECORD_SCHEMA_ID
-from pipewhy.formats import CsvSchema
+from pipewhy.formats import CsvSchema, JsonlSchema, JsonDocumentSchema
 from pipewhy.model.identities import require_sha256
-from pipewhy.snapshots.capture import CSV_CAPTURE_FORMAT
+from pipewhy.snapshots.capture import (
+    CSV_CAPTURE_FORMAT,
+    JSONL_CAPTURE_FORMAT,
+    JSON_DOCUMENT_CAPTURE_FORMAT,
+)
 from pipewhy.compare import ArtifactObservations, ComparisonContext
 from pipewhy.compare.observations import ROW_COLUMNS
 from pipewhy.lineage import (
@@ -184,6 +188,13 @@ def load_capture(snapshot: Snapshot) -> CapturedBundle:
     control = _json_array(arrays["capture_metadata"], "metadata")
     enron = type(control) is dict and control.get("format") == ENRON_CAPTURE_FORMAT
     csv_capture = type(control) is dict and control.get("format") == CSV_CAPTURE_FORMAT
+    jsonl_capture = (
+        type(control) is dict and control.get("format") == JSONL_CAPTURE_FORMAT
+    )
+    json_document_capture = (
+        type(control) is dict and control.get("format") == JSON_DOCUMENT_CAPTURE_FORMAT
+    )
+    format_capture = csv_capture or jsonl_capture or json_document_capture
     _fields(
         control,
         {
@@ -195,7 +206,13 @@ def load_capture(snapshot: Snapshot) -> CapturedBundle:
             "lineage_coverage",
         }
         | ({"lineage_failures", "source_manifest"} if enron else set())
-        | ({"lineage_failures", "csv_schema"} if csv_capture else set()),
+        | ({"lineage_failures", "csv_schema"} if csv_capture else set())
+        | ({"lineage_failures", "jsonl_schema"} if jsonl_capture else set())
+        | (
+            {"lineage_failures", "json_document_schema"}
+            if json_document_capture
+            else set()
+        ),
         "capture metadata",
     )
     if (
@@ -203,37 +220,67 @@ def load_capture(snapshot: Snapshot) -> CapturedBundle:
         != (
             ENRON_CAPTURE_FORMAT
             if enron
-            else CSV_CAPTURE_FORMAT if csv_capture else CAPTURE_FORMAT
+            else (
+                CSV_CAPTURE_FORMAT
+                if csv_capture
+                else (
+                    JSONL_CAPTURE_FORMAT
+                    if jsonl_capture
+                    else (
+                        JSON_DOCUMENT_CAPTURE_FORMAT
+                        if json_document_capture
+                        else CAPTURE_FORMAT
+                    )
+                )
+            )
         )
         or type(control["version"]) is not int
         or control["version"] != CAPTURE_VERSION
         or control["backend"] not in ("reference", "cpu", "cuda")
         or control["observation_resolution"] != "dataset"
         or control["lineage_coverage"]
-        != ("UNKNOWN" if enron or csv_capture else "COMPLETE_WITHIN_SCOPE")
+        != ("UNKNOWN" if enron or format_capture else "COMPLETE_WITHIN_SCOPE")
     ):
         raise ValueError("Unsupported local capture format or policy")
     lineage_failures = ()
-    if csv_capture:
+    if format_capture:
+        label = (
+            "CSV" if csv_capture else "JSON Lines" if jsonl_capture else "JSON document"
+        )
         if control["lineage_failures"] != [LINEAGE_FAILURE]:
-            raise ValueError("CSV capture requires explicit unknown-lineage evidence")
+            raise ValueError(
+                label + " capture requires explicit unknown-lineage evidence"
+            )
         lineage_failures = (LINEAGE_FAILURE,)
-        csv_schema = CsvSchema.from_descriptor(control["csv_schema"])
-        require_sha256(metadata.source_version, "CSV capture source version")
+        schema = (
+            CsvSchema.from_descriptor(control["csv_schema"])
+            if csv_capture
+            else (
+                JsonlSchema.from_descriptor(control["jsonl_schema"])
+                if jsonl_capture
+                else JsonDocumentSchema.from_descriptor(control["json_document_schema"])
+            )
+        )
+        namespace_prefix = (
+            "pipewhy.csv.v1:"
+            if csv_capture
+            else "pipewhy.jsonl.v1:" if jsonl_capture else "pipewhy.json-document.v1:"
+        )
+        require_sha256(metadata.source_version, label + " capture source version")
         if (
-            not metadata.source_namespace.startswith("pipewhy.csv.v1:")
+            not metadata.source_namespace.startswith(namespace_prefix)
             or not valid_source_id(
-                metadata.source_namespace.removeprefix("pipewhy.csv.v1:")
+                metadata.source_namespace.removeprefix(namespace_prefix)
             )
             or metadata.source_consistency != "verified-local-sha256"
             or metadata.scope not in ("0", "1")
-            or csv_schema.identity != metadata.context.schema_id
+            or schema.identity != metadata.context.schema_id
             or (
                 metadata.coverage != "COMPLETE"
                 and metadata.expected_records is not None
             )
         ):
-            raise ValueError("CSV capture source identities or counts disagree")
+            raise ValueError(label + " capture source identities or counts disagree")
     if enron:
         if control["lineage_failures"] != [LINEAGE_FAILURE]:
             raise ValueError("Enron capture requires explicit unknown-lineage evidence")
@@ -259,7 +306,7 @@ def load_capture(snapshot: Snapshot) -> CapturedBundle:
         raise ValueError(
             "Captured normalization descriptor differs from profile identity"
         )
-    if not csv_capture and metadata.context.schema_id != (
+    if not format_capture and metadata.context.schema_id != (
         ENRON_RECORD_SCHEMA_ID if enron else LOCAL_RECORD_SCHEMA_ID
     ):
         raise ValueError("Unsupported local capture record schema")
@@ -276,7 +323,7 @@ def load_capture(snapshot: Snapshot) -> CapturedBundle:
         (arrays["names_payload"], arrays["names_offsets"], arrays["names_lengths"]),
         discovery_complete=bool(discovery[0]),
     )
-    if enron or csv_capture:
+    if enron or format_capture:
         identifiers = [0, 1] if metadata.scope == "0" else [1]
         if (
             list(catalog.columns["artifact_id"]) != identifiers
@@ -286,7 +333,7 @@ def load_capture(snapshot: Snapshot) -> CapturedBundle:
             != [int(item == 1) for item in identifiers]
         ):
             raise ValueError(
-                "Enron capture requires the declared logical repository/train artifacts"
+                "Capture requires the declared logical source and records artifacts"
             )
     observations = ArtifactObservations(
         ComparisonContext.from_metadata(
@@ -330,19 +377,19 @@ def load_capture(snapshot: Snapshot) -> CapturedBundle:
     _retention(snapshot, observations)
     declarations = _declarations(_json_array(arrays["declarations"], "declarations"))
     graph_columns = {name: arrays["lineage_" + name] for name in edges}
-    if (enron or csv_capture) and (
+    if (enron or format_capture) and (
         declarations["evidence"]
         or declarations["transforms"]
         or any(len(values) for values in graph_columns.values())
     ):
-        raise ValueError("Enron capture cannot invent unsupported upstream lineage")
+        raise ValueError("Capture cannot invent unsupported upstream lineage")
     declaration_version = "sha256:" + content_identity(
         {
             "family": "captured-c4-declarations-v1",
             "namespace": metadata.source_namespace,
             "scope": metadata.scope,
             "coverage": control["lineage_coverage"],
-            **({"failures": list(lineage_failures)} if enron or csv_capture else {}),
+            **({"failures": list(lineage_failures)} if enron or format_capture else {}),
             **declarations,
         },
         {"artifact_id": arrays["c1_artifact_id"], **graph_columns},

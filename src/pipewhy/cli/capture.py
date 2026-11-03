@@ -10,7 +10,9 @@ from uuid import uuid4
 
 from pipewhy.adapters.enron import EnronAdapter, EnronConfiguration, prepare_source
 from pipewhy.adapters.csv import CsvAdapter, CsvSource
-from pipewhy.formats import CsvReadError
+from pipewhy.adapters.jsonl import JsonlAdapter, JsonlSource
+from pipewhy.adapters.json_document import JsonDocumentAdapter, JsonDocumentSource
+from pipewhy.formats import CsvReadError, JsonlReadError, JsonDocumentReadError
 from pipewhy.adapters.enron.reader import (
     EnronReadError,
     RECORD_SCHEMA_ID as ENRON_RECORD_SCHEMA_ID,
@@ -48,13 +50,19 @@ class _ReadPlan(NamedTuple):
 
 
 def _plan_read(
-    adapter: LocalFixtureAdapter | EnronAdapter | CsvAdapter,
+    adapter: (
+        LocalFixtureAdapter
+        | EnronAdapter
+        | CsvAdapter
+        | JsonlAdapter
+        | JsonDocumentAdapter
+    ),
     artifact: int,
     source_version: str,
     profile: Profile,
     batch_size: int,
 ) -> _ReadPlan:
-    if isinstance(adapter, CsvAdapter):
+    if isinstance(adapter, (CsvAdapter, JsonlAdapter, JsonDocumentAdapter)):
         return _ReadPlan(
             None,
             adapter.read(
@@ -96,7 +104,7 @@ def _retained_batches(
 
 
 def scan_source(
-    source: SourceConfiguration | CsvSource,
+    source: SourceConfiguration | CsvSource | JsonlSource | JsonDocumentSource,
     store: LocalSnapshotStore,
     source_version: str,
     *,
@@ -116,11 +124,11 @@ def scan_source(
     Times use the initial wall clock plus monotonic elapsed time to withstand
     clock changes during a capture.
     """
-    csv_source = isinstance(source, CsvSource)
-    if not csv_source and source.kind not in ("local-fixture", "enron"):
+    local_format = isinstance(source, (CsvSource, JsonlSource, JsonDocumentSource))
+    if not local_format and source.kind not in ("local-fixture", "enron"):
         raise ValueError("Scan requires a local-fixture or enron source")
     if (
-        not csv_source
+        not local_format
         and source.kind == "local-fixture"
         and source_version not in SOURCE_VERSIONS
     ):
@@ -133,7 +141,7 @@ def scan_source(
             source.source_limit,
             source.metadata_limit,
         )
-        if not csv_source and source.kind == "enron"
+        if not local_format and source.kind == "enron"
         else None
     )
     backend = select_host_backend(backend)
@@ -146,7 +154,7 @@ def scan_source(
     context = FingerprintContext(
         (
             source.schema.identity
-            if csv_source
+            if local_format
             else (
                 ENRON_RECORD_SCHEMA_ID
                 if source.kind == "enron"
@@ -164,15 +172,16 @@ def scan_source(
 
     if backend == "cuda":
         cuda_backend.fingerprint_batches_from_host((), context)
-    adapter = (
-        CsvAdapter(source)
-        if csv_source
-        else (
-            EnronAdapter(prepare_source(enron_settings))
-            if enron_settings is not None
-            else LocalFixtureAdapter(source.path)
-        )
-    )
+    if isinstance(source, CsvSource):
+        adapter = CsvAdapter(source)
+    elif isinstance(source, JsonlSource):
+        adapter = JsonlAdapter(source)
+    elif isinstance(source, JsonDocumentSource):
+        adapter = JsonDocumentAdapter(source)
+    elif enron_settings is not None:
+        adapter = EnronAdapter(prepare_source(enron_settings))
+    else:
+        adapter = LocalFixtureAdapter(source.path)
     discovery = adapter.discover(scope, batch_size=batch_size)
     lineage = adapter.lineage(scope)
     if parent_id is not None:
@@ -241,7 +250,11 @@ def scan_source(
                             failure = (
                                 f"{error.reason};records_seen={error.records_seen}"
                             )
-                        except CsvReadError as error:
+                        except (
+                            CsvReadError,
+                            JsonlReadError,
+                            JsonDocumentReadError,
+                        ) as error:
                             for name, checkpoint in checkpoints.items():
                                 del records[name][checkpoint:]
                             failure = error.reason
@@ -291,7 +304,7 @@ def scan_source(
         context,
         retain,
         coverage,
-        None if csv_source and failures else expected_records,
+        None if local_format and failures else expected_records,
         returned_records,
         tuple(failures),
         parent_id,
@@ -307,7 +320,11 @@ def scan_source(
         source_manifest=(
             adapter.source.manifest if isinstance(adapter, EnronAdapter) else None
         ),
-        csv_schema=source.schema if csv_source else None,
+        csv_schema=source.schema if isinstance(source, CsvSource) else None,
+        jsonl_schema=source.schema if isinstance(source, JsonlSource) else None,
+        json_document_schema=(
+            source.schema if isinstance(source, JsonDocumentSource) else None
+        ),
     )
     return store.publish(metadata, arrays)
 

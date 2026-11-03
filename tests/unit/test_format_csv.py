@@ -255,7 +255,7 @@ def test_changed_source_and_early_cancellation(tmp_path, monkeypatch):
     with pytest.raises(CsvReadError, match="CSV_SOURCE_CHANGED"):
         list(batches)
     handles = []
-    verified = csv_reader.verified_local_file
+    verified = csv_reader.open_verified_source
 
     @contextmanager
     def record_handle(*args, **kwargs):
@@ -263,7 +263,7 @@ def test_changed_source_and_early_cancellation(tmp_path, monkeypatch):
             handles.append(handle)
             yield handle
 
-    monkeypatch.setattr(csv_reader, "verified_local_file", record_handle)
+    monkeypatch.setattr(csv_reader, "open_verified_source", record_handle)
     batches = read(tmp_path, content, schema, bounds=limits(batch_records=1))
     next(batches)
     batches.close()

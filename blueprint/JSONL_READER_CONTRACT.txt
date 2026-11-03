@@ -1,0 +1,50 @@
+JSON Lines reader contract, proposal for FMT-02.01 / #365
+
+Scope
+-----
+One UTF-8 JSON object per physical line, with LF or CRLF delimiters and an
+optional final delimiter. Empty file is a valid zero-record dataset. A blank
+line, UTF-8 BOM, malformed UTF-8, multiple JSON values on a line, and a top-level
+scalar or array are rejected. The JSON Lines format permits other top-level JSON
+values; this is an intentionally narrower first implementation.
+
+Schema and values
+-----------------
+Require an explicit immutable versioned schema with unique field names and
+stable field IDs. Every key must be declared; reject duplicate and unknown keys.
+Per-field policy states type, nullability and whether absence is allowed. A
+missing optional field is omitted from the C2 record, while a present null maps to
+the null value; neither is silently substituted for the other. No inference,
+default values, timestamp parsing, arrays, objects or nested data in this first
+subset. Supported scalar kinds are string, boolean, integer and finite decimal.
+Boolean is not accepted as an integer. Integer fields accept only JSON integer
+tokens in a configured signed or unsigned 64-bit range. Decimal fields accept
+JSON number tokens, decoding directly from decimal text with no binary float
+conversion. Reject non-finite numbers, excess precision, invalid Unicode scalar
+values and values exceeding explicit bounds. Preserve decimal sign, coefficient
+and exponent in strict mode; logical mode uses existing C2 normalization. JSON
+whitespace, escape spelling and object key order are syntax, not claimed as
+representation-preserving identity.
+
+Identity, bounds and failure
+----------------------------
+Bind the canonical schema/options descriptor and normalization profile to the
+fingerprint context. The exact source bytes are identified and verified by a
+caller-supplied lowercase SHA-256 digest via the existing verified local source
+boundary. Preserve input record order for ordered fingerprints; multiset behavior
+uses the existing engine. Enforce explicit source-byte, line-byte, field-byte,
+field-count, record-count, batch-record and batch-word limits; bound number token
+length and decimal exponent before expensive numeric conversion. Any structure
+that indicates nested arrays or objects must be rejected with bounded work rather
+than passed unbounded to a recursive parser. Report sanitized reason categories,
+without embedding raw record values. Emitted batches are provisional until the
+entire reader and source verification finish; failed or interrupted reads cannot
+publish a complete observation or retain provisional records. Lineage remains
+unknown unless separately supported by evidence. No remote provider or compression
+support is implied.
+
+References
+----------
+https://jsonlines.org/
+https://www.rfc-editor.org/rfc/rfc8259
+https://docs.python.org/3/library/json.html

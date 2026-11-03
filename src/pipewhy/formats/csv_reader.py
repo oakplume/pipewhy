@@ -11,7 +11,7 @@ import re
 from typing import BinaryIO
 
 from pipewhy.formats.csv_schema import CsvField, CsvLimits, CsvSchema
-from pipewhy.formats.source import LocalSourceError, verified_local_file
+from pipewhy.formats.source import SourceError, SourceOpener, open_verified_source
 from pipewhy.normalize.batches import RecordBatch
 from pipewhy.normalize.profiles import Profile
 from pipewhy.normalize.records import encode_record
@@ -133,7 +133,7 @@ def csv_field_character_limit() -> int:
 
 
 def iter_csv_batches(
-    path: Path,
+    path: Path | SourceOpener,
     *,
     sha256_hex: str,
     schema: CsvSchema,
@@ -150,7 +150,7 @@ def iter_csv_batches(
     selected = Profile(profile)
     count = 0
     try:
-        with verified_local_file(
+        with open_verified_source(
             path, sha256_hex=sha256_hex, byte_limit=limits.source_bytes
         ) as source:
             lines = _RecordLines(source, limits.record_bytes, schema.encoding)
@@ -212,7 +212,7 @@ def iter_csv_batches(
         raise CsvReadError("CSV_MALFORMED_INPUT", count) from None
     except OSError:
         raise CsvReadError("CSV_SOURCE_UNAVAILABLE", count) from None
-    except LocalSourceError as error:
+    except SourceError as error:
         raise CsvReadError("CSV_" + error.reason, count) from None
     except ValueError as error:
         reason = str(error) if str(error).startswith("CSV_") else "CSV_SOURCE_INVALID"

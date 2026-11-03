@@ -1,7 +1,7 @@
 """Read a bounded local source under an explicit content identity."""
 
-from collections.abc import Generator
-from contextlib import contextmanager
+from collections.abc import Callable, Generator
+from contextlib import AbstractContextManager, contextmanager
 from hashlib import sha256
 import io
 import os
@@ -11,12 +11,58 @@ import stat
 from typing import BinaryIO
 
 
-class LocalSourceError(ValueError):
-    """A local-source validation failure with a stable reason code."""
+class SourceError(ValueError):
+    """A source validation failure with a stable reason code."""
 
     def __init__(self, reason: str, message: str):
+        if (
+            type(reason) is not str
+            or re.fullmatch(r"SOURCE_[A-Z][A-Z0-9_]{0,63}", reason) is None
+        ):
+            raise ValueError("Source failure reason must be a stable category")
         self.reason = reason
         super().__init__(message)
+
+
+class LocalSourceError(SourceError):
+    """A local-source validation failure."""
+
+
+SourceOpener = Callable[[str, int], AbstractContextManager[BinaryIO]]
+
+
+@contextmanager
+def open_verified_source(
+    source: Path | SourceOpener, *, sha256_hex: str, byte_limit: int
+) -> Generator[BinaryIO]:
+    """Open a source whose owner verifies its digest and byte limit on exit."""
+    if type(sha256_hex) is not str or re.fullmatch(r"[0-9a-f]{64}", sha256_hex) is None:
+        raise SourceError(
+            "SOURCE_INVALID_CONFIGURATION",
+            "Source version must be a lowercase SHA-256 digest",
+        )
+    if type(byte_limit) is not int or byte_limit < 1:
+        raise SourceError(
+            "SOURCE_INVALID_CONFIGURATION",
+            "Source byte limit must be a positive integer",
+        )
+    if isinstance(source, Path):
+        manager = verified_local_file(
+            source, sha256_hex=sha256_hex, byte_limit=byte_limit
+        )
+    elif callable(source):
+        manager = source(sha256_hex, byte_limit)
+    else:
+        raise TypeError("Source must be a path or a verified source opener")
+    pending_error: BaseException | None = None
+    with manager as stream:
+        try:
+            yield stream
+        except BaseException as error:
+            pending_error = error
+            raise
+    if pending_error is not None:
+        raise pending_error
 
 
 class _BoundedLocal(io.RawIOBase):

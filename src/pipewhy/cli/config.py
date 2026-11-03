@@ -9,7 +9,16 @@ import tomllib
 
 from pipewhy.adapters.enron.cache import METADATA_LIMIT, SOURCE_LIMIT, _positive
 from pipewhy.adapters.csv import CsvSource
-from pipewhy.formats import CsvLimits, CsvSchema
+from pipewhy.adapters.jsonl import JsonlSource
+from pipewhy.adapters.json_document import JsonDocumentSource
+from pipewhy.formats import (
+    CsvLimits,
+    CsvSchema,
+    JsonlLimits,
+    JsonlSchema,
+    JsonDocumentLimits,
+    JsonDocumentSchema,
+)
 
 
 @dataclass(frozen=True)
@@ -31,7 +40,9 @@ class SourceConfiguration:
 @dataclass(frozen=True)
 class Configuration:
     store: Path
-    sources: Mapping[str, SourceConfiguration | CsvSource]
+    sources: Mapping[
+        str, SourceConfiguration | CsvSource | JsonlSource | JsonDocumentSource
+    ]
 
 
 def _table(value, fields, label):
@@ -96,6 +107,80 @@ def load_configuration(path: str | Path) -> Configuration:
                     limits["max_records"],
                 ),
             )
+        elif type(value) is dict and value.get("kind") == "jsonl":
+            source = _table(
+                value,
+                ("kind", "path", "source_id", "schema", "limits"),
+                "JSON Lines source",
+            )
+            limits = _table(
+                source["limits"],
+                (
+                    "source_bytes",
+                    "line_bytes",
+                    "field_bytes",
+                    "field_count",
+                    "batch_records",
+                    "batch_words",
+                    "max_records",
+                    "number_bytes",
+                    "decimal_exponent",
+                ),
+                "JSON Lines limits",
+            )
+            sources[name] = JsonlSource(
+                source["source_id"],
+                _path(selected.parent, source["path"]),
+                JsonlSchema.from_descriptor(source["schema"]),
+                JsonlLimits(
+                    limits["source_bytes"],
+                    limits["line_bytes"],
+                    limits["field_bytes"],
+                    limits["field_count"],
+                    limits["batch_records"],
+                    limits["batch_words"],
+                    limits["max_records"],
+                    limits["number_bytes"],
+                    limits["decimal_exponent"],
+                ),
+            )
+        elif type(value) is dict and value.get("kind") == "json-document":
+            source = _table(
+                value,
+                ("kind", "path", "source_id", "schema", "limits"),
+                "JSON document source",
+            )
+            limits = _table(
+                source["limits"],
+                (
+                    "source_bytes",
+                    "document_bytes",
+                    "field_bytes",
+                    "field_count",
+                    "batch_records",
+                    "batch_words",
+                    "max_records",
+                    "number_bytes",
+                    "decimal_exponent",
+                ),
+                "JSON document limits",
+            )
+            sources[name] = JsonDocumentSource(
+                source["source_id"],
+                _path(selected.parent, source["path"]),
+                JsonDocumentSchema.from_descriptor(source["schema"]),
+                JsonDocumentLimits(
+                    limits["source_bytes"],
+                    limits["document_bytes"],
+                    limits["field_bytes"],
+                    limits["field_count"],
+                    limits["batch_records"],
+                    limits["batch_words"],
+                    limits["max_records"],
+                    limits["number_bytes"],
+                    limits["decimal_exponent"],
+                ),
+            )
         elif type(value) is dict and value.get("kind") == "enron":
             required = {"kind", "path"}
             allowed = required | {"offline", "source_limit", "metadata_limit"}
@@ -112,7 +197,7 @@ def load_configuration(path: str | Path) -> Configuration:
             source = _table(value, ("kind", "path"), "source")
             if source["kind"] != "local-fixture" or type(source["kind"]) is not str:
                 raise ValueError(
-                    "Unsupported configured source kind; expected local-fixture, enron or csv"
+                    "Unsupported configured source kind; expected local-fixture, enron, csv, jsonl or json-document"
                 )
             sources[name] = SourceConfiguration(
                 source["kind"], _path(selected.parent, source["path"])
