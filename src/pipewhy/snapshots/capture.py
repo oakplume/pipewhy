@@ -7,10 +7,12 @@ from pipewhy.adapters.contracts import Discovery, LineageResult
 from pipewhy.adapters.enron import SourceManifest
 from pipewhy.adapters.enron.source import CAPTURE_FORMAT as ENRON_CAPTURE_FORMAT
 from pipewhy.normalize.profiles import Profile
+from pipewhy.formats.csv_schema import CsvSchema
 from pipewhy.snapshots.manifest import canonical_json, decode_json
 
 CAPTURE_FORMAT = "pipewhy.local-capture"
 CAPTURE_VERSION = 1
+CSV_CAPTURE_FORMAT = "pipewhy.csv-capture"
 
 
 def capture_arrays(
@@ -23,7 +25,10 @@ def capture_arrays(
     backend: str,
     profile: Profile,
     source_manifest: SourceManifest | None = None,
+    csv_schema: CsvSchema | None = None,
 ) -> dict[str, Buffer]:
+    if source_manifest is not None and csv_schema is not None:
+        raise ValueError("Capture cannot have multiple source descriptors")
     arrays = {"c1_" + name: values for name, values in artifacts.items()}
     arrays.update({"c6_" + name: values for name, values in observations.items()})
     arrays.update({"record_" + name: values for name, values in records.items()})
@@ -39,7 +44,9 @@ def capture_arrays(
     arrays["capture_metadata"] = canonical_json(
         {
             "format": (
-                ENRON_CAPTURE_FORMAT if source_manifest is not None else CAPTURE_FORMAT
+                ENRON_CAPTURE_FORMAT
+                if source_manifest is not None
+                else CSV_CAPTURE_FORMAT if csv_schema is not None else CAPTURE_FORMAT
             ),
             "version": CAPTURE_VERSION,
             "backend": backend,
@@ -52,6 +59,14 @@ def capture_arrays(
                     "source_manifest": decode_json(source_manifest.to_bytes()),
                 }
                 if source_manifest is not None
+                else {}
+            ),
+            **(
+                {
+                    "lineage_failures": list(lineage.failures),
+                    "csv_schema": csv_schema.descriptor,
+                }
+                if csv_schema is not None
                 else {}
             ),
         }

@@ -17,9 +17,12 @@ from pipewhy.snapshots.manifest import snapshot_id
 
 
 def _source_version(text):
-    if text not in SOURCE_VERSIONS and re.fullmatch(r"[0-9a-f]{40}", text) is None:
+    if (
+        text not in SOURCE_VERSIONS
+        and re.fullmatch(r"(?:[0-9a-f]{40}|[0-9a-f]{64})", text) is None
+    ):
         raise argparse.ArgumentTypeError(
-            "Expected a fixture version or full lowercase 40-character Git revision"
+            "Expected a fixture version, full Git revision, or lowercase SHA-256 digest"
         )
     return text
 

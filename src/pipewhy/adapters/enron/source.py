@@ -5,7 +5,7 @@ from collections.abc import Generator
 from dataclasses import dataclass
 from itertools import batched
 
-from pipewhy.adapters.contracts import Discovery, LineageResult
+from pipewhy.adapters.contracts import Discovery, LineageResult, UNKNOWN_LINEAGE_FAILURE
 from pipewhy.adapters.enron.cache import PinnedSource
 from pipewhy.adapters.enron.reader import iter_record_batches
 from pipewhy.model.identities import require_id
@@ -16,7 +16,7 @@ from pipewhy.normalize.profiles import Profile
 from pipewhy.snapshots.manifest import canonical_json
 
 NAMESPACE = "huggingface:datasets/corbt/enron-emails/default/train"
-LINEAGE_FAILURE = "UPSTREAM_LINEAGE_NOT_PROVIDED"
+LINEAGE_FAILURE = UNKNOWN_LINEAGE_FAILURE
 CAPTURE_FORMAT = "pipewhy.enron-capture"
 
 

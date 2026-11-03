@@ -4,6 +4,7 @@ from array import array
 from typing import NamedTuple
 
 Columns = dict[str, array[int]]
+UNKNOWN_LINEAGE_FAILURE = "UPSTREAM_LINEAGE_NOT_PROVIDED"
 
 
 class Discovery(NamedTuple):

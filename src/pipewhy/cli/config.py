@@ -8,6 +8,8 @@ from types import MappingProxyType
 import tomllib
 
 from pipewhy.adapters.enron.cache import METADATA_LIMIT, SOURCE_LIMIT, _positive
+from pipewhy.adapters.csv import CsvSource
+from pipewhy.formats import CsvLimits, CsvSchema
 
 
 @dataclass(frozen=True)
@@ -29,7 +31,7 @@ class SourceConfiguration:
 @dataclass(frozen=True)
 class Configuration:
     store: Path
-    sources: Mapping[str, SourceConfiguration]
+    sources: Mapping[str, SourceConfiguration | CsvSource]
 
 
 def _table(value, fields, label):
@@ -63,7 +65,38 @@ def load_configuration(path: str | Path) -> Configuration:
     for name, value in document["sources"].items():
         if type(name) is not str or not name:
             raise ValueError("Configured source names must be nonempty strings")
-        if type(value) is dict and value.get("kind") == "enron":
+        if type(value) is dict and value.get("kind") == "csv":
+            source = _table(
+                value, ("kind", "path", "source_id", "schema", "limits"), "CSV source"
+            )
+            limits = _table(
+                source["limits"],
+                (
+                    "source_bytes",
+                    "record_bytes",
+                    "field_bytes",
+                    "field_count",
+                    "batch_records",
+                    "batch_words",
+                    "max_records",
+                ),
+                "CSV limits",
+            )
+            sources[name] = CsvSource(
+                source["source_id"],
+                _path(selected.parent, source["path"]),
+                CsvSchema.from_descriptor(source["schema"]),
+                CsvLimits(
+                    limits["source_bytes"],
+                    limits["record_bytes"],
+                    limits["field_bytes"],
+                    limits["field_count"],
+                    limits["batch_records"],
+                    limits["batch_words"],
+                    limits["max_records"],
+                ),
+            )
+        elif type(value) is dict and value.get("kind") == "enron":
             required = {"kind", "path"}
             allowed = required | {"offline", "source_limit", "metadata_limit"}
             if not required <= set(value) <= allowed:
@@ -79,7 +112,7 @@ def load_configuration(path: str | Path) -> Configuration:
             source = _table(value, ("kind", "path"), "source")
             if source["kind"] != "local-fixture" or type(source["kind"]) is not str:
                 raise ValueError(
-                    "Unsupported configured source kind; expected local-fixture or enron"
+                    "Unsupported configured source kind; expected local-fixture, enron or csv"
                 )
             sources[name] = SourceConfiguration(
                 source["kind"], _path(selected.parent, source["path"])

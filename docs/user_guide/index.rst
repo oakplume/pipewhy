@@ -13,6 +13,7 @@ operation timing, and missing data must remain visible in reports.
    :maxdepth: 1
 
    fixtures
+   csv
    normalization
    fingerprints
    snapshots

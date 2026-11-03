@@ -10,6 +10,7 @@ with at least 95% statement and combined coverage. No coverage exclusions are us
    :maxdepth: 1
 
    contributing
+   format-readers
    format-sources
    packaging
    documentation

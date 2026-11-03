@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 from hashlib import sha256
+from typing import TypedDict, cast
 
 from pipewhy.model.tables import NULL_ID
 from pipewhy.snapshots.manifest import canonical_json
@@ -10,6 +11,21 @@ CSV_TYPES = frozenset(
     {"text", "boolean", "decimal", "float64", "timestamp"}
     | {f"{prefix}{width}" for prefix in ("int", "uint") for width in (8, 16, 32, 64)}
 )
+
+
+class _CsvFieldDescriptor(TypedDict):
+    id: int
+    name: str
+    type: str
+    nullable: bool
+    null_markers: list[str]
+
+
+class _CsvSchemaDescriptor(TypedDict):
+    format: str
+    version: int
+    encoding: str
+    fields: list[_CsvFieldDescriptor]
 
 
 @dataclass(frozen=True)
@@ -59,8 +75,9 @@ class CsvSchema:
             raise ValueError("Unsupported CSV encoding")
 
     @property
-    def identity(self) -> str:
-        descriptor = {
+    def descriptor(self) -> _CsvSchemaDescriptor:
+        """Return a fresh canonicalizable representation of this schema."""
+        return {
             "format": "pipewhy.csv-schema",
             "version": 1,
             "encoding": self.encoding,
@@ -75,7 +92,72 @@ class CsvSchema:
                 for field in self.fields
             ],
         }
-        return sha256(canonical_json(descriptor)).hexdigest()
+
+    @property
+    def identity(self) -> str:
+        return sha256(canonical_json(self.descriptor)).hexdigest()
+
+    @classmethod
+    def from_descriptor(cls, descriptor: object) -> "CsvSchema":
+        """Reconstruct a schema only from the complete supported descriptor."""
+        if type(descriptor) is not dict or any(
+            type(key) is not str for key in descriptor
+        ):
+            raise ValueError("Unsupported CSV schema descriptor")
+        document = cast(dict[str, object], descriptor)
+        if set(document) != {"format", "version", "encoding", "fields"}:
+            raise ValueError("Unsupported CSV schema descriptor")
+        version, encoding, raw_fields = (
+            document["version"],
+            document["encoding"],
+            document["fields"],
+        )
+        if (
+            type(document["format"]) is not str
+            or document["format"] != "pipewhy.csv-schema"
+            or type(version) is not int
+            or version != 1
+            or type(encoding) is not str
+            or type(raw_fields) is not list
+        ):
+            raise ValueError("Unsupported CSV schema descriptor")
+        fields = []
+        for candidate in cast(list[object], raw_fields):
+            if type(candidate) is not dict or any(
+                type(key) is not str for key in candidate
+            ):
+                raise ValueError("Unsupported CSV field descriptor")
+            field = cast(dict[str, object], candidate)
+            if set(field) != {"id", "name", "type", "nullable", "null_markers"}:
+                raise ValueError("Unsupported CSV field descriptor")
+            field_id, name, kind, nullable, markers = (
+                field["id"],
+                field["name"],
+                field["type"],
+                field["nullable"],
+                field["null_markers"],
+            )
+            if (
+                type(field_id) is not int
+                or type(name) is not str
+                or type(kind) is not str
+                or type(nullable) is not bool
+                or type(markers) is not list
+            ):
+                raise ValueError("Unsupported CSV field descriptor")
+            values = cast(list[object], markers)
+            if any(type(marker) is not str for marker in values):
+                raise ValueError("Unsupported CSV field descriptor")
+            fields.append(
+                CsvField(
+                    field_id,
+                    name,
+                    kind,
+                    nullable,
+                    tuple(str(marker) for marker in values),
+                )
+            )
+        return cls(tuple(fields), encoding=encoding)
 
 
 @dataclass(frozen=True)
