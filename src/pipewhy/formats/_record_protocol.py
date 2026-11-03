@@ -10,6 +10,8 @@ import unicodedata
 
 from pipewhy.formats.avro_schema import AvroLimits, AvroSchema
 from pipewhy.formats.parquet_schema import ParquetLimits, ParquetSchema
+from pipewhy.formats.orc_schema import OrcLimits, OrcSchema
+from pipewhy.formats.xml_schema import XmlLimits, XmlSchema
 from pipewhy.normalize.batches import RecordBatch, batch_views
 from pipewhy.normalize.profiles import Profile
 from pipewhy.normalize.scalars import TypeCode
@@ -56,12 +58,14 @@ class FrameWriter:
         destination: BinaryIO,
         limits: FrameLimits,
         *,
-        schema: ParquetSchema | AvroSchema,
+        schema: ParquetSchema | AvroSchema | OrcSchema | XmlSchema,
         profile: Profile | str,
     ):
         if type(limits) is not FrameLimits or type(schema) not in (
             ParquetSchema,
             AvroSchema,
+            OrcSchema,
+            XmlSchema,
         ):
             raise TypeError("Record worker schema and frame limits are required")
         self.destination = destination
@@ -121,12 +125,25 @@ class FrameWriter:
 
 def _validate_record(
     record: memoryview,
-    schema: ParquetSchema | AvroSchema,
+    schema: ParquetSchema | AvroSchema | OrcSchema | XmlSchema,
     field_bytes: int,
     profile: Profile,
 ) -> None:
     fields = sorted(schema.fields, key=lambda field: field.field_id)
-    if record[2] != len(fields):
+    if isinstance(schema, XmlSchema):
+        identifiers = []
+        position = 3
+        for _ in range(record[2]):
+            identifiers.append(record[position])
+            position += 3 + record[position + 2]
+        by_id = {field.field_id: field for field in schema.fields}
+        if any(identifier not in by_id for identifier in identifiers) or any(
+            field.required and field.field_id not in identifiers
+            for field in schema.fields
+        ):
+            raise FrameError("Record worker record does not match its XML schema")
+        fields = [by_id[identifier] for identifier in identifiers]
+    elif record[2] != len(fields):
         raise FrameError("Record worker record does not match its schema")
     position = 3
     for field in fields:
@@ -167,8 +184,8 @@ def _validate_record(
 def read_complete_frames(
     source: BinaryIO,
     *,
-    schema: ParquetSchema | AvroSchema,
-    limits: ParquetLimits | AvroLimits,
+    schema: ParquetSchema | AvroSchema | OrcSchema | XmlSchema,
+    limits: ParquetLimits | AvroLimits | OrcLimits | XmlLimits,
     frame_limits: FrameLimits,
     profile: Profile | str = Profile.STRICT,
 ) -> tuple[RecordBatch, ...]:
@@ -176,6 +193,8 @@ def read_complete_frames(
         not (
             (type(schema) is ParquetSchema and type(limits) is ParquetLimits)
             or (type(schema) is AvroSchema and type(limits) is AvroLimits)
+            or (type(schema) is OrcSchema and type(limits) is OrcLimits)
+            or (type(schema) is XmlSchema and type(limits) is XmlLimits)
         )
         or type(frame_limits) is not FrameLimits
     ):

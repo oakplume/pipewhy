@@ -14,6 +14,8 @@ from pipewhy.adapters.tsv import TsvAdapter, TsvSource
 from pipewhy.adapters.jsonl import JsonlAdapter, JsonlSource
 from pipewhy.adapters.json_document import JsonDocumentAdapter, JsonDocumentSource
 from pipewhy.adapters.parquet import ParquetAdapter, ParquetSource
+from pipewhy.adapters.orc import OrcAdapter, OrcSource
+from pipewhy.adapters.xml import XmlAdapter, XmlSource
 from pipewhy.adapters.avro import AvroAdapter, AvroSource
 from pipewhy.formats import (
     CsvReadError,
@@ -21,6 +23,8 @@ from pipewhy.formats import (
     JsonlReadError,
     JsonDocumentReadError,
     ParquetReadError,
+    OrcReadError,
+    XmlReadError,
     AvroReadError,
 )
 from pipewhy.adapters.enron.reader import (
@@ -68,6 +72,8 @@ def _plan_read(
         | JsonlAdapter
         | JsonDocumentAdapter
         | ParquetAdapter
+        | OrcAdapter
+        | XmlAdapter
         | AvroAdapter
     ),
     artifact: int,
@@ -83,6 +89,8 @@ def _plan_read(
             JsonlAdapter,
             JsonDocumentAdapter,
             ParquetAdapter,
+            OrcAdapter,
+            XmlAdapter,
             AvroAdapter,
         ),
     ):
@@ -134,6 +142,8 @@ def scan_source(
         | JsonlSource
         | JsonDocumentSource
         | ParquetSource
+        | OrcSource
+        | XmlSource
         | AvroSource
     ),
     store: LocalSnapshotStore,
@@ -163,6 +173,8 @@ def scan_source(
             JsonlSource,
             JsonDocumentSource,
             ParquetSource,
+            OrcSource,
+            XmlSource,
             AvroSource,
         ),
     )
@@ -223,6 +235,10 @@ def scan_source(
         adapter = JsonDocumentAdapter(source)
     elif isinstance(source, ParquetSource):
         adapter = ParquetAdapter(source)
+    elif isinstance(source, OrcSource):
+        adapter = OrcAdapter(source)
+    elif isinstance(source, XmlSource):
+        adapter = XmlAdapter(source)
     elif isinstance(source, AvroSource):
         adapter = AvroAdapter(source)
     elif enron_settings is not None:
@@ -303,6 +319,8 @@ def scan_source(
                             JsonlReadError,
                             JsonDocumentReadError,
                             ParquetReadError,
+                            OrcReadError,
+                            XmlReadError,
                             AvroReadError,
                         ) as error:
                             for name, checkpoint in checkpoints.items():
@@ -377,6 +395,8 @@ def scan_source(
             source.schema if isinstance(source, JsonDocumentSource) else None
         ),
         parquet_schema=source.schema if isinstance(source, ParquetSource) else None,
+        orc_schema=source.schema if isinstance(source, OrcSource) else None,
+        xml_schema=source.schema if isinstance(source, XmlSource) else None,
         avro_schema=source.schema if isinstance(source, AvroSource) else None,
     )
     return store.publish(metadata, arrays)

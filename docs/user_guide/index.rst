@@ -19,6 +19,8 @@ operation timing, and missing data must remain visible in reports.
    json-documents
    parquet
    avro
+   orc
+   xml
    normalization
    fingerprints
    snapshots

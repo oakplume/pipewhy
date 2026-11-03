@@ -1,0 +1,1 @@
+The UTF-8 XML fixture was hand-authored for PipeWhy. It includes namespace prefixes, a predefined entity, an empty child and an absent optional child. Independently stated expected values are in test_xml_fixtures.py.

@@ -12,6 +12,8 @@ from pipewhy.formats.tsv_schema import TsvSchema
 from pipewhy.formats.jsonl_schema import JsonlSchema
 from pipewhy.formats.json_schema import JsonDocumentSchema
 from pipewhy.formats.parquet_schema import ParquetSchema
+from pipewhy.formats.orc_schema import OrcSchema
+from pipewhy.formats.xml_schema import XmlSchema
 from pipewhy.formats.avro_schema import AvroSchema
 from pipewhy.snapshots.manifest import canonical_json, decode_json
 
@@ -22,6 +24,8 @@ TSV_CAPTURE_FORMAT = "pipewhy.tsv-capture"
 JSONL_CAPTURE_FORMAT = "pipewhy.jsonl-capture"
 JSON_DOCUMENT_CAPTURE_FORMAT = "pipewhy.json-document-capture"
 PARQUET_CAPTURE_FORMAT = "pipewhy.parquet-capture"
+ORC_CAPTURE_FORMAT = "pipewhy.orc-capture"
+XML_CAPTURE_FORMAT = "pipewhy.xml-capture"
 AVRO_CAPTURE_FORMAT = "pipewhy.avro-capture"
 
 
@@ -40,6 +44,8 @@ def capture_arrays(
     jsonl_schema: JsonlSchema | None = None,
     json_document_schema: JsonDocumentSchema | None = None,
     parquet_schema: ParquetSchema | None = None,
+    orc_schema: OrcSchema | None = None,
+    xml_schema: XmlSchema | None = None,
     avro_schema: AvroSchema | None = None,
 ) -> dict[str, Buffer]:
     if (
@@ -52,6 +58,8 @@ def capture_arrays(
                 jsonl_schema,
                 json_document_schema,
                 parquet_schema,
+                orc_schema,
+                xml_schema,
                 avro_schema,
             )
         )
@@ -78,6 +86,12 @@ def capture_arrays(
     elif parquet_schema is not None:
         capture_format = PARQUET_CAPTURE_FORMAT
         source_details = {"parquet_schema": parquet_schema.descriptor}
+    elif orc_schema is not None:
+        capture_format = ORC_CAPTURE_FORMAT
+        source_details = {"orc_schema": orc_schema.descriptor}
+    elif xml_schema is not None:
+        capture_format = XML_CAPTURE_FORMAT
+        source_details = {"xml_schema": xml_schema.descriptor}
     elif avro_schema is not None:
         capture_format = AVRO_CAPTURE_FORMAT
         source_details = {"avro_schema": avro_schema.descriptor}

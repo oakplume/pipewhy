@@ -37,6 +37,10 @@ from pipewhy.formats.parquet_reader import (
 from pipewhy.formats.parquet_schema import ParquetField, ParquetLimits, ParquetSchema
 from pipewhy.formats.tsv_reader import TsvReadError, iter_tsv_batches
 from pipewhy.formats.tsv_schema import TsvSchema
+from pipewhy.formats.orc_schema import OrcField, OrcLimits, OrcSchema
+from pipewhy.formats.orc_reader import OrcReadError, OrcWorkerLimits, read_orc_batches
+from pipewhy.formats.xml_schema import XmlField, XmlLimits, XmlName, XmlSchema
+from pipewhy.formats.xml_reader import XmlReadError, XmlWorkerLimits, read_xml_batches
 
 __all__ = [
     "AvroField",
@@ -57,6 +61,11 @@ __all__ = [
     "JsonlReadError",
     "JsonlSchema",
     "LocalSourceError",
+    "OrcField",
+    "OrcLimits",
+    "OrcSchema",
+    "OrcReadError",
+    "OrcWorkerLimits",
     "ParquetField",
     "ParquetLimits",
     "ParquetReadError",
@@ -66,11 +75,19 @@ __all__ = [
     "SourceOpener",
     "TsvReadError",
     "TsvSchema",
+    "XmlField",
+    "XmlLimits",
+    "XmlName",
+    "XmlSchema",
+    "XmlReadError",
+    "XmlWorkerLimits",
     "csv_field_character_limit",
     "iter_csv_batches",
     "iter_json_document_batches",
     "iter_jsonl_batches",
     "iter_tsv_batches",
+    "read_orc_batches",
+    "read_xml_batches",
     "read_parquet_batches",
     "read_avro_batches",
     "verified_local_file",

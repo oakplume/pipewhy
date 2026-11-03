@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<o:root xmlns:o="urn:orders">
+  <o:row id="1"><o:name>café &amp; tea</o:name></o:row>
+  <o:row id="2"><o:name/></o:row>
+  <o:row id="3"/>
+</o:root>

@@ -13,6 +13,8 @@ from pipewhy.adapters.tsv import TsvSource
 from pipewhy.adapters.jsonl import JsonlSource
 from pipewhy.adapters.json_document import JsonDocumentSource
 from pipewhy.adapters.parquet import ParquetSource
+from pipewhy.adapters.orc import OrcSource
+from pipewhy.adapters.xml import XmlSource
 from pipewhy.adapters.avro import AvroSource
 from pipewhy.formats import (
     CsvLimits,
@@ -23,6 +25,12 @@ from pipewhy.formats import (
     JsonDocumentLimits,
     JsonDocumentSchema,
     ParquetLimits,
+    OrcLimits,
+    XmlLimits,
+    XmlSchema,
+    XmlWorkerLimits,
+    OrcSchema,
+    OrcWorkerLimits,
     ParquetSchema,
     ParquetWorkerLimits,
     AvroLimits,
@@ -58,6 +66,8 @@ class Configuration:
         | JsonlSource
         | JsonDocumentSource
         | ParquetSource
+        | OrcSource
+        | XmlSource
         | AvroSource,
     ]
 
@@ -239,6 +249,63 @@ def load_configuration(path: str | Path) -> Configuration:
                 ParquetLimits(*(limits[name] for name in limit_names)),
                 ParquetWorkerLimits(*(worker[name] for name in worker_names)),
             )
+        elif type(value) is dict and value.get("kind") == "orc":
+            source = _table(
+                value,
+                ("kind", "path", "source_id", "schema", "limits", "worker"),
+                "ORC source",
+            )
+            limit_names = (
+                "source_bytes",
+                "metadata_bytes",
+                "footer_decoded_bytes",
+                "compression_chunk_bytes",
+                "stripe_records",
+                "stripe_count",
+                "field_bytes",
+                "field_count",
+                "postscript_bytes",
+                "batch_records",
+                "batch_words",
+                "max_records",
+            )
+            worker_names = ("memory_bytes", "timeout_ms", "frame_bytes", "output_bytes")
+            limits = _table(source["limits"], limit_names, "ORC limits")
+            worker = _table(source["worker"], worker_names, "ORC worker limits")
+            sources[name] = OrcSource(
+                source["source_id"],
+                _path(selected.parent, source["path"]),
+                OrcSchema.from_descriptor(source["schema"]),
+                OrcLimits(*(limits[name] for name in limit_names)),
+                OrcWorkerLimits(*(worker[name] for name in worker_names)),
+            )
+        elif type(value) is dict and value.get("kind") == "xml":
+            source = _table(
+                value,
+                ("kind", "path", "source_id", "schema", "limits", "worker"),
+                "XML source",
+            )
+            limit_names = (
+                "source_bytes",
+                "token_bytes",
+                "record_bytes",
+                "field_bytes",
+                "field_count",
+                "depth",
+                "batch_records",
+                "batch_words",
+                "max_records",
+            )
+            worker_names = ("memory_bytes", "timeout_ms", "frame_bytes", "output_bytes")
+            limits = _table(source["limits"], limit_names, "XML limits")
+            worker = _table(source["worker"], worker_names, "XML worker limits")
+            sources[name] = XmlSource(
+                source["source_id"],
+                _path(selected.parent, source["path"]),
+                XmlSchema.from_descriptor(source["schema"]),
+                XmlLimits(*(limits[name] for name in limit_names)),
+                XmlWorkerLimits(*(worker[name] for name in worker_names)),
+            )
         elif type(value) is dict and value.get("kind") == "avro":
             source = _table(
                 value,
@@ -286,7 +353,7 @@ def load_configuration(path: str | Path) -> Configuration:
             source = _table(value, ("kind", "path"), "source")
             if source["kind"] != "local-fixture" or type(source["kind"]) is not str:
                 raise ValueError(
-                    "Unsupported configured source kind; expected local-fixture, enron, csv, tsv, jsonl, json-document, parquet or avro"
+                    "Unsupported configured source kind; expected local-fixture, enron, csv, tsv, jsonl, json-document, parquet, orc, xml or avro"
                 )
             sources[name] = SourceConfiguration(
                 source["kind"], _path(selected.parent, source["path"])

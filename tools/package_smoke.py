@@ -306,6 +306,45 @@ def check_parquet() -> None:
         )
 
 
+def check_orc() -> None:
+    from hashlib import sha256
+
+    import pyarrow as pa
+    import pyarrow.orc as pq
+    from pipewhy.formats import (
+        OrcField,
+        OrcLimits,
+        OrcSchema,
+        OrcWorkerLimits,
+        read_orc_batches,
+    )
+
+    schema = OrcSchema((OrcField(1, "id", "int64"), OrcField(2, "label", "text", True)))
+    limits = OrcLimits(
+        100000, 90000, 90000, 262144, 100, 10, 1000, 10, 255, 10, 1000, 100
+    )
+    worker = OrcWorkerLimits(1073741824, 15000, 4000, 10000)
+    table = pa.Table.from_pylist(
+        [{"id": -1, "label": "café"}, {"id": 2, "label": None}],
+        schema=pa.schema(
+            [pa.field("id", pa.int64(), nullable=False), pa.field("label", pa.string())]
+        ),
+    )
+    with TemporaryDirectory(prefix="pipewhy-orc-smoke-") as directory:
+        path = Path(directory) / "records.orc"
+        pq.write_table(table, path, compression="uncompressed")
+        version = sha256(path.read_bytes()).hexdigest()
+        _check_format_records(
+            read_orc_batches(
+                path,
+                sha256_hex=version,
+                schema=schema,
+                limits=limits,
+                worker_limits=worker,
+            )
+        )
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("version")
@@ -316,6 +355,7 @@ def main() -> int:
     parser.add_argument("--enron", action="store_true")
     parser.add_argument("--avro", action="store_true")
     parser.add_argument("--parquet", action="store_true")
+    parser.add_argument("--orc", action="store_true")
     arguments = parser.parse_args()
     check_installation(arguments.version, arguments.environment, arguments.source)
     if arguments.cpu:
@@ -329,6 +369,8 @@ def main() -> int:
         check_avro()
     if arguments.parquet:
         check_parquet()
+    if arguments.orc:
+        check_orc()
     return 0
 
 

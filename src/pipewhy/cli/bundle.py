@@ -22,6 +22,8 @@ from pipewhy.formats import (
     JsonlSchema,
     JsonDocumentSchema,
     ParquetSchema,
+    OrcSchema,
+    XmlSchema,
 )
 from pipewhy.model.identities import require_sha256
 from pipewhy.snapshots.capture import (
@@ -30,6 +32,8 @@ from pipewhy.snapshots.capture import (
     JSONL_CAPTURE_FORMAT,
     JSON_DOCUMENT_CAPTURE_FORMAT,
     PARQUET_CAPTURE_FORMAT,
+    ORC_CAPTURE_FORMAT,
+    XML_CAPTURE_FORMAT,
     AVRO_CAPTURE_FORMAT,
 )
 from pipewhy.compare import ArtifactObservations, ComparisonContext
@@ -53,6 +57,8 @@ from pipewhy.snapshots.manifest import _fields, canonical_json, decode_json
 from pipewhy.snapshots.store import Snapshot
 
 _FORMAT_CAPTURES = {
+    XML_CAPTURE_FORMAT: ("XML", "xml_schema", XmlSchema, "pipewhy.xml.v1:"),
+    ORC_CAPTURE_FORMAT: ("ORC", "orc_schema", OrcSchema, "pipewhy.orc.v1:"),
     AVRO_CAPTURE_FORMAT: ("Avro", "avro_schema", AvroSchema, "pipewhy.avro.v1:"),
     CSV_CAPTURE_FORMAT: ("CSV", "csv_schema", CsvSchema, "pipewhy.csv.v1:"),
     TSV_CAPTURE_FORMAT: ("TSV", "tsv_schema", TsvSchema, "pipewhy.tsv.v1:"),

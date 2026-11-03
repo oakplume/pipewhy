@@ -181,12 +181,12 @@ def test_native_cpu_smoke_rejects_broken_aggregation_or_streaming(
         package_smoke.check_cpu()
 
 
-@pytest.mark.parametrize("kind", ["avro", "parquet"])
+@pytest.mark.parametrize("kind", ["avro", "parquet", "orc"])
 def test_format_package_smoke_checks_real_records(kind):
     getattr(package_smoke, "check_" + kind)()
 
 
-@pytest.mark.parametrize("kind", ["avro", "parquet"])
+@pytest.mark.parametrize("kind", ["avro", "parquet", "orc"])
 def test_format_package_smoke_rejects_empty_results(monkeypatch, kind):
     import pipewhy.formats as formats
 
@@ -202,11 +202,20 @@ def test_format_flags_dispatch_to_requested_checks(monkeypatch):
     monkeypatch.setattr(package_smoke, "check_installation", lambda *args: None)
     monkeypatch.setattr(package_smoke, "check_avro", lambda: calls.append("avro"))
     monkeypatch.setattr(package_smoke, "check_parquet", lambda: calls.append("parquet"))
+    monkeypatch.setattr(package_smoke, "check_orc", lambda: calls.append("orc"))
     monkeypatch.setattr(
         "sys.argv",
-        ["package_smoke.py", "0.1", str(ROOT), str(SOURCE), "--avro", "--parquet"],
+        [
+            "package_smoke.py",
+            "0.1",
+            str(ROOT),
+            str(SOURCE),
+            "--avro",
+            "--parquet",
+            "--orc",
+        ],
     )
-    assert package_smoke.main() == 0 and calls == ["avro", "parquet"]
+    assert package_smoke.main() == 0 and calls == ["avro", "parquet", "orc"]
 
 
 def test_enron_flag_dispatches_to_its_check(monkeypatch):
